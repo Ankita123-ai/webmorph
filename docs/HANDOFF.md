@@ -1,16 +1,17 @@
-# WebMorph — Step 1 Handoff
+# WebMorph — Handoff Documentation
 
 ## Overview
 
-Step 1 establishes the static **"Full Dashboard" baseline** for **WebMorph**, a payments-operations dashboard built with React 19, TypeScript, Vite, Tailwind CSS v4, Recharts, and Lucide icons. All 20 operational widgets are implemented, backed by coherent mock telemetry, registered in a typed `WIDGET_REGISTRY`, and rendered in a 12-column dark-mode grid.
+**WebMorph** is a payments-operations dashboard built with React 19, TypeScript, Vite, Tailwind CSS v4, Recharts, Zustand, and Lucide icons.
 
-The intent inference engine and adaptive morphing layout system are intentionally **not** built yet; Step 1 provides the clean component contracts, metadata (`tags`, `supportedSizes`, `baseWeight`), and visual foundation that Step 2 will orchestrate.
+- **Step 1 (Complete):** Dark-mode design system, 20 realistic payments-ops widgets, `WIDGET_REGISTRY`, and static `"Full Dashboard"` 12-column grid.
+- **Step 2 (Complete):** Rule-based intent inference engine (`src/engine/`), Zustand state store (`src/store/morphStore.ts`), and temporary command + `ContextSignals` verification console at the top of `src/App.tsx`. Visual layout morphing comes in Step 3.
 
 ---
 
 ## Configuration & Styling
 
-- **`vite.config.ts`**: Configured `@tailwindcss/vite` alongside `@vitejs/plugin-react`. Also defines a `resolve.alias` mapping `'react-is'` to `src/shims/react-is.ts` (Recharts imports `isFragment` from `react-is`, which was not present in offline `node_modules`).
+- **`vite.config.ts`**: Configured `@tailwindcss/vite` alongside `@vitejs/plugin-react`, plus a `resolve.alias` mapping `'react-is'` to `src/shims/react-is.ts` (Recharts imports `isFragment` from `react-is`, which was absent in offline `node_modules`).
 - **`src/shims/react-is.ts`**: Minimal React 19 compatible `isFragment` shim using `Fragment` and `isValidElement` from `'react'`.
 - **`index.html`**: Sets `class="dark"`, `#09090B` background, and title `WebMorph — Payments Operations`.
 - **`src/index.css`**: Uses `@import "tailwindcss";`, `@theme` font stacks (`Inter` + monospace fallback), `tabular-nums`, and dark surface CSS custom properties:
@@ -23,7 +24,7 @@ The intent inference engine and adaptive morphing layout system are intentionall
 
 ---
 
-## Architecture & File Map
+## Step 1: Widgets & Registry
 
 ### Contracts & Data
 - **`src/types/widget.ts`**:
@@ -31,60 +32,80 @@ The intent inference engine and adaptive morphing layout system are intentionall
   - `WidgetCategory = 'revenue' | 'reliability' | 'risk' | 'settlement' | 'merchants'`
   - `WidgetProps`: `{ size: WidgetSize }`
   - `WidgetRegistryEntry`: `{ id, title, subtitle, category, component, tags, supportedSizes, baseWeight, defaultSize }`
-- **`src/data/mockPaymentsData.ts`**: Typed mock datasets for all 20 widgets (24h volume/net revenue series, failed transactions, 4xx/5xx error rate series, fraud alerts, refunds queue, settlement batches, P50/P95/P99 latency, top merchants, chargebacks, auth funnel, payment method mix, smart retry recovery, webhook endpoints, FX currency exposure, decline codes, acquirer routing, 3DS 2.0 metrics, reserve liquidity, SLA incidents, and KYC underwriting queue).
+- **`src/data/mockPaymentsData.ts`**: Typed mock telemetry datasets for all 20 widgets.
 
-### Reusable UI Primitives (`src/components/ui/`)
-- **`Badge.tsx`**: Compact pill badge (`neutral`, `indigo`, `emerald`, `amber`, `rose`).
-- **`MetricHeader.tsx`**: Tabular KPI header with optional signed delta and secondary context label.
-- **`ProgressBar.tsx`**: Thin horizontal bar (`indigo`, `emerald`, `muted`).
-- **`ChartTooltip.tsx`**: Dark translucent tooltip styled for Recharts charts.
-- **`WidgetShell.tsx`**: Standardized widget frame rendering `WidgetRegistryEntry` with grid column spans mapped to `WidgetSize` (`compact` = 3 cols on `xl`, `standard` = 4 cols, `expanded` = 8 cols), title, `baseWeight` indicator, per-widget size switcher (`compact | standard | expanded`), and tag footer.
+### UI Primitives (`src/components/ui/`)
+- `Badge.tsx`, `MetricHeader.tsx`, `ProgressBar.tsx`, `ChartTooltip.tsx`, `WidgetShell.tsx`.
 
-### Shell & Grid
-- **`src/components/DashboardHeader.tsx`**: Sticky header with `Full Dashboard` badge, `20/20 widgets` counter, live SLA pill, global density preset selector (`Registry Default`, `Compact`, `Standard`, `Expanded`), and `Reset` control.
-- **`src/components/FullDashboardGrid.tsx`**: Renders every entry in `WIDGET_REGISTRY` inside a 12-column CSS grid (`gap-4`, 8px spacing system).
-- **`src/App.tsx`**: Holds local `globalPreset` and per-widget `sizeOverrides` state for inspecting widget sizes in Full Dashboard mode.
+### Widget Registry (`src/registry/widgetRegistry.ts`)
+Exports `WIDGET_REGISTRY` (20 entries), `WIDGET_REGISTRY_MAP`, and `getWidgetById(id)`.
+
+| # | ID | Title | Category | `baseWeight` | `defaultSize` |
+|---|---|---|---|---:|---|
+| 1 | `revenue-trend` | Revenue & Gross Volume | `revenue` | 0.96 | `expanded` |
+| 2 | `auth-approval-rate` | Authorization Funnel | `revenue` | 0.90 | `standard` |
+| 3 | `failed-transactions` | Failed Transactions | `reliability` | 0.94 | `expanded` |
+| 4 | `error-rate-chart` | API & Gateway Error Rate | `reliability` | 0.92 | `standard` |
+| 5 | `fraud-alerts` | Fraud & Velocity Alerts | `risk` | 0.89 | `standard` |
+| 6 | `refunds-queue` | Refunds & Reversals Queue | `settlement` | 0.78 | `standard` |
+| 7 | `settlement-status` | Settlement & Payout Rails | `settlement` | 0.86 | `standard` |
+| 8 | `gateway-latency` | Gateway Latency (P50/P95/P99) | `reliability` | 0.85 | `standard` |
+| 9 | `top-merchants` | Top Merchants | `merchants` | 0.84 | `standard` |
+| 10 | `chargebacks-disputes` | Chargebacks & Representment | `risk` | 0.81 | `standard` |
+| 11 | `payment-methods-mix` | Payment Method Mix | `revenue` | 0.72 | `compact` |
+| 12 | `retry-recovery` | Smart Retry Recovery | `revenue` | 0.75 | `compact` |
+| 13 | `webhook-delivery` | Webhook Delivery Health | `reliability` | 0.74 | `compact` |
+| 14 | `currency-fx-exposure` | Multi-Currency & FX | `settlement` | 0.68 | `compact` |
+| 15 | `decline-reasons` | Top Decline Codes | `reliability` | 0.82 | `standard` |
+| 16 | `acquirer-routing` | Smart Acquirer Routing | `reliability` | 0.83 | `standard` |
+| 17 | `three-ds-challenge` | 3DS 2.0 Challenge Flow | `risk` | 0.71 | `standard` |
+| 18 | `reserve-liquidity` | Reserves & Float Liquidity | `settlement` | 0.76 | `standard` |
+| 19 | `sla-incidents` | Active Ops Incidents | `reliability` | 0.88 | `standard` |
+| 20 | `kyc-underwriting` | Merchant KYC & Underwriting | `merchants` | 0.65 | `standard` |
 
 ---
 
-## Widget Registry (`src/registry/widgetRegistry.ts`)
+## Step 2: Intent Engine & Store
 
-Exports `WIDGET_REGISTRY` (20 entries), `WIDGET_REGISTRY_MAP`, and `getWidgetById(id)`. Every widget implements `WidgetProps` (`{ size }`) and adapts its information density, columns, and chart detail across `compact`, `standard`, and `expanded` sizes.
+### Engine (`src/engine/`)
+- **`src/engine/types.ts`**:
+  - `LayoutSpec`: `{ intent, label, confidence, urgency, density, flow, secondary, hidden, navigation, controls, reasons }`
+  - `ContextSignals`: `{ device, urgency, accessibility, role }`
+  - Plain TypeScript runtime type guards (no Zod): `isUrgencyLevel`, `isLayoutDensity`, `isDeviceType`, `isAccessibilityMode`, `isUserRole`, `isContextSignals`, `isLayoutSpec`.
+- **`src/engine/intents.ts`**:
+  - Defines 6 intents in `INTENT_DEFINITIONS`, each with `keywords[]`, a `baseSpec`, and per-role variations (`ops-engineer`, `executive`, `support-agent`), referencing only verified IDs from `WIDGET_REGISTRY` via `partitionWidgets()`:
+    1. `investigate_failures` — enforces the 4-step workflow `Failed Transactions -> Root Cause -> Related Events -> Resolution` (`flow` widgets vary by role, starting with `failed-transactions`).
+    2. `review_revenue`
+    3. `fraud_response`
+    4. `process_refunds`
+    5. `settlement_check`
+    6. `executive_summary`
+- **`src/engine/ruleEngine.ts`**:
+  - `detectIntent(text, signals) -> LayoutSpec`:
+    - Boundary-aware phrase & keyword scoring (`+0.58` / `+0.22` for phrases, `+0.42` / `+0.16` for single tokens, runner-up ambiguity penalty) with human-readable `reasons[]` (e.g., `"Matched 'failed transactions'"`).
+    - Falls back to `full_dashboard` when `confidence < 0.3`.
+    - Applies `ContextSignals`:
+      - `role`: selects the role-specific `flow`, `secondary`, `navigation`, `controls`, and `density`.
+      - `urgency: "high"`: elevates `urgency` and promotes alert/incident widgets (`sla-incidents`, `fraud-alerts`, etc.) while preserving the `investigate_failures` 4-step sequence.
+      - `device: "mobile"`: switches `density` to `"compact"` and trims `flow` to one step at a time (deferring remaining steps to `secondary` and adding `"Next Step"` control). `device: "tablet"` softens `"expanded"` to `"focused"`.
+      - `accessibility: "low-vision"`: forces `"expanded"` density and caps visible `flow`/`secondary` widgets (moving extras to `hidden`). `accessibility: "reduced-motion"` adds `"Instant Transitions"` to `controls`.
 
-| # | ID | Title | Category | `baseWeight` | `defaultSize` | Tags |
-|---|---|---|---|---:|---|---|
-| 1 | `revenue-trend` | Revenue & Gross Volume | `revenue` | 0.96 | `expanded` | `revenue`, `volume`, `executive`, `trend` |
-| 2 | `auth-approval-rate` | Authorization Funnel | `revenue` | 0.90 | `standard` | `authorization`, `conversion`, `funnel`, `cards` |
-| 3 | `failed-transactions` | Failed Transactions | `reliability` | 0.94 | `expanded` | `failures`, `declines`, `incident`, `debug` |
-| 4 | `error-rate-chart` | API & Gateway Error Rate | `reliability` | 0.92 | `standard` | `errors`, `5xx`, `sla`, `incident` |
-| 5 | `fraud-alerts` | Fraud & Velocity Alerts | `risk` | 0.89 | `standard` | `fraud`, `risk`, `security`, `alerts` |
-| 6 | `refunds-queue` | Refunds & Reversals Queue | `settlement` | 0.78 | `standard` | `refunds`, `queue`, `operations`, `sla` |
-| 7 | `settlement-status` | Settlement & Payout Rails | `settlement` | 0.86 | `standard` | `settlement`, `payouts`, `treasury`, `ach` |
-| 8 | `gateway-latency` | Gateway Latency (P50/P95/P99) | `reliability` | 0.85 | `standard` | `latency`, `performance`, `p95`, `gateway` |
-| 9 | `top-merchants` | Top Merchants | `merchants` | 0.84 | `standard` | `merchants`, `accounts`, `volume`, `revenue` |
-| 10 | `chargebacks-disputes` | Chargebacks & Representment | `risk` | 0.81 | `standard` | `chargebacks`, `disputes`, `risk`, `compliance` |
-| 11 | `payment-methods-mix` | Payment Method Mix | `revenue` | 0.72 | `compact` | `methods`, `cards`, `wallets`, `mix` |
-| 12 | `retry-recovery` | Smart Retry Recovery | `revenue` | 0.75 | `compact` | `retries`, `dunning`, `recovery`, `revenue` |
-| 13 | `webhook-delivery` | Webhook Delivery Health | `reliability` | 0.74 | `compact` | `webhooks`, `events`, `developer`, `reliability` |
-| 14 | `currency-fx-exposure` | Multi-Currency & FX | `settlement` | 0.68 | `compact` | `fx`, `currency`, `treasury`, `global` |
-| 15 | `decline-reasons` | Top Decline Codes | `reliability` | 0.82 | `standard` | `declines`, `codes`, `issuer`, `diagnostics` |
-| 16 | `acquirer-routing` | Smart Acquirer Routing | `reliability` | 0.83 | `standard` | `routing`, `acquirers`, `failover`, `gateway` |
-| 17 | `three-ds-challenge` | 3DS 2.0 Challenge Flow | `risk` | 0.71 | `standard` | `3ds`, `authentication`, `friction`, `compliance` |
-| 18 | `reserve-liquidity` | Reserves & Float Liquidity | `settlement` | 0.76 | `standard` | `liquidity`, `reserves`, `treasury`, `float` |
-| 19 | `sla-incidents` | Active Ops Incidents | `reliability` | 0.88 | `standard` | `incidents`, `sev`, `status`, `oncall` |
-| 20 | `kyc-underwriting` | Merchant KYC & Underwriting | `merchants` | 0.65 | `standard` | `kyc`, `aml`, `onboarding`, `compliance` |
+### State & Verification UI
+- **`src/store/morphStore.ts`**: Zustand store (`useMorphStore`) holding `currentSpec`, `signals`, `history[]` of past `LayoutSpec` objects (capped at 20), `lastInput`, `submitIntent(text)`, `setSignals(partial)`, and `resetSpec()`.
+- **`src/components/IntentTestConsole.tsx`** (mounted in `src/App.tsx`): Temporary Step 2 command input, quick sample prompts, `ContextSignals` selectors (`device`, `urgency`, `accessibility`, `role`), and formatted `LayoutSpec` JSON inspector above the static Full Dashboard grid.
 
 ---
 
 ## Verification Status
 
-- `npm run build` (`tsc -b && vite build`): Passed with 0 TypeScript or bundle errors.
-- `npm run lint` (`oxlint`): Passed with 0 warnings and 0 errors across 34 files.
+- `npm run build` (`tsc -b && vite build`): Passed with 0 errors.
+- `npm run lint` (`oxlint`): Passed with 0 warnings and 0 errors across 39 files.
 
 ---
 
-## Notes for Step 2 (Intent Engine & Adaptive Morphing)
+## Notes for Step 3 (Visual Morphing)
 
-1. `WIDGET_REGISTRY` already carries semantic `tags`, `category`, `baseWeight`, and `supportedSizes` (`compact`, `standard`, `expanded`) so an intent scorer can re-rank, filter, promote, or demote widgets and pick target sizes without modifying widget internals.
-2. `framer-motion` and `zustand` are installed in `package.json` and ready to be wired into layout-transition orchestration and intent state management.
-3. `FullDashboardGrid` remains usable as the explicit fallback/baseline mode alongside future morphed operational views.
+1. Replace or minimize `IntentTestConsole.tsx` into the permanent command bar / morph trigger, and render the workspace from `useMorphStore((s) => s.currentSpec)`:
+   - `full_dashboard` renders `FullDashboardGrid`.
+   - Focused intents render `flow` widgets in the step-by-step sequence with `navigation` sidebar labels, `controls` action bar, `secondary` drawer/strip, and `reasons` explainability pill.
+2. Honor `currentSpec.density` (`compact` | `focused` | `expanded`) when mapping widget sizes, and respect `signals.accessibility === 'reduced-motion'` in `framer-motion` transitions.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DashboardHeader, type LayoutPreset } from './components/DashboardHeader';
 import { FullDashboardGrid } from './components/FullDashboardGrid';
+import { IntentTestConsole } from './components/IntentTestConsole';
 import { WIDGET_REGISTRY } from './registry/widgetRegistry';
 import type { WidgetSize } from './types/widget';
 
@@ -34,6 +35,7 @@ export function App() {
         hasCustomSizes={hasCustomSizes}
         onResetSizes={handleResetSizes}
       />
+      <IntentTestConsole />
       <FullDashboardGrid
         sizeOverrides={sizeOverrides}
         globalPreset={globalPreset}
