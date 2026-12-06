@@ -12,6 +12,7 @@ import { MorphSidebar } from './components/MorphSidebar';
 import { MorphTimeline } from './components/MorphTimeline';
 import { OnboardingTour } from './components/OnboardingTour';
 import { PresenterMode } from './components/PresenterMode';
+import { ResumeWorkflowBanner } from './components/ResumeWorkflowBanner';
 import { RightDrawer, type RightDrawerTab } from './components/RightDrawer';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { SubHeaderBar } from './components/SubHeaderBar';
@@ -285,6 +286,7 @@ export function App() {
       />
 
       <PresenterMode active={demoActive} onStop={() => setDemoActive(false)} />
+      <ResumeWorkflowBanner />
       <IncidentAlertBanner />
       {!focusMode && <SubHeaderBar />}
       <AnalyzingBanner />

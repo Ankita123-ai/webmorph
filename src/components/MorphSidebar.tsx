@@ -10,6 +10,10 @@ import {
 } from 'lucide-react';
 import { WIDGET_REGISTRY, getWidgetById } from '../registry/widgetRegistry';
 import { useMorphStore } from '../store/morphStore';
+import {
+  FAILURE_WORKFLOW_STAGES,
+  useWorkflowStore,
+} from '../store/workflowStore';
 import type { WidgetCategory } from '../types/widget';
 
 const FULL_DASHBOARD_SECTIONS: {
@@ -39,10 +43,17 @@ export function MorphSidebar() {
   const setCategoryFilter = useMorphStore((s) => s.setCategoryFilter);
 
   const isFullDashboard = currentSpec.intent === 'full_dashboard';
+  const isFailureWorkflow = currentSpec.intent === 'investigate_failures';
   const instantScroll = a11yMode || reducedMotionSignal;
+
+  const completedStages = useWorkflowStore((s) => s.completedStages);
+  const setStage = useWorkflowStore((s) => s.setStage);
 
   const handleSelectStep = (idx: number, widgetId?: string) => {
     setActiveStepIndex(idx);
+    if (isFailureWorkflow) {
+      setStage(idx);
+    }
     if (widgetId) {
       const target = document.querySelector(`[data-widget-id="${widgetId}"]`);
       target?.scrollIntoView({
@@ -157,10 +168,14 @@ export function MorphSidebar() {
 
       <nav className="flex flex-col gap-1.5" aria-label="Workflow steps keyboard navigation">
         {currentSpec.flow.map((widgetId, idx) => {
-          const stepLabel = currentSpec.navigation[idx] ?? `Step ${idx + 1}`;
+          const stepLabel = isFailureWorkflow
+            ? (FAILURE_WORKFLOW_STAGES[idx]?.label ?? currentSpec.navigation[idx] ?? `Step ${idx + 1}`)
+            : (currentSpec.navigation[idx] ?? `Step ${idx + 1}`);
           const widgetTitle = getWidgetById(widgetId)?.title ?? widgetId;
           const isCurrent = idx === activeStepIndex;
-          const isCompleted = idx < activeStepIndex;
+          const isCompleted = isFailureWorkflow
+            ? completedStages.includes(idx)
+            : idx < activeStepIndex;
 
           return (
             <button

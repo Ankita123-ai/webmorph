@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 import { FAILED_TRANSACTIONS } from '../../data/mockPaymentsData';
 import { useContextExtensionStore } from '../../store/contextExtensionStore';
 import { useInteractionStore } from '../../store/interactionStore';
+import { useWorkflowStore } from '../../store/workflowStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
@@ -12,6 +13,10 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
   const recordWidgetClick = useInteractionStore((s) => s.recordWidgetClick);
   const recordFilterUse = useInteractionStore((s) => s.recordFilterUse);
   const filters = useContextExtensionStore((s) => s.extractedFilters);
+
+  const selectedTxIds = useWorkflowStore((s) => s.selectedTxIds);
+  const txStatusOverrides = useWorkflowStore((s) => s.txStatusOverrides);
+  const toggleTxSelection = useWorkflowStore((s) => s.toggleTxSelection);
 
   const entityFiltered = FAILED_TRANSACTIONS.filter((tx) => {
     if (
@@ -57,26 +62,35 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
           delta="-6.4% 1h"
           deltaPositive
           secondary={
-            hasActiveFilter
-              ? `${rows.length}/${FAILED_TRANSACTIONS.length} filtered`
-              : '$16.6K impacted'
+            selectedTxIds.length > 0
+              ? `${selectedTxIds.length} selected`
+              : hasActiveFilter
+                ? `${rows.length}/${FAILED_TRANSACTIONS.length} filtered`
+                : '$16.6K impacted'
           }
         />
         <div className="space-y-1.5">
           {visibleRows.length === 0 ? (
             <div className="text-[11px] text-zinc-500">No matching failed transactions</div>
           ) : (
-            visibleRows.map((tx) => (
-              <div
-                key={tx.id}
-                className="flex items-center justify-between rounded-md bg-white/[0.02] px-2 py-1 text-xs"
-              >
-                <span className="truncate font-medium text-zinc-200">{tx.merchant}</span>
-                <span className="font-mono text-[11px] text-rose-300 tabular-nums">
-                  {tx.code}
-                </span>
-              </div>
-            ))
+            visibleRows.map((tx) => {
+              const status = txStatusOverrides[tx.id];
+              return (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between rounded-md bg-white/[0.02] px-2 py-1 text-xs"
+                >
+                  <span className="truncate font-medium text-zinc-200">{tx.merchant}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      status === 'retried' ? 'text-[#10B981]' : 'text-rose-300'
+                    }`}
+                  >
+                    {status ? status : tx.code}
+                  </span>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
@@ -93,9 +107,11 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
               : '$16,667'
           }
           secondary={
-            hasActiveFilter
-              ? `Filtered: ${[filters.gateway, filters.merchant, filters.timeWindow, filters.severity].filter(Boolean).join(' · ')}`
-              : '6 recent failures · 4 retryable'
+            selectedTxIds.length > 0
+              ? `${selectedTxIds.length} selected · ${Object.keys(txStatusOverrides).length} updated`
+              : hasActiveFilter
+                ? `Filtered: ${[filters.gateway, filters.merchant, filters.timeWindow, filters.severity].filter(Boolean).join(' · ')}`
+                : '6 recent failures · 4 retryable'
           }
         />
         {size === 'expanded' && (
@@ -127,46 +143,73 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/[0.06] text-[10px] uppercase tracking-wider text-zinc-500">
+                <th className="w-6 pb-1.5 font-medium" aria-label="Select row" />
                 <th className="pb-1.5 font-medium">Merchant</th>
-                <th className="pb-1.5 font-medium">Code</th>
+                <th className="pb-1.5 font-medium">Code / Status</th>
                 {size === 'expanded' && <th className="pb-1.5 font-medium">Gateway</th>}
                 {size === 'expanded' && <th className="pb-1.5 font-medium">Method</th>}
                 <th className="pb-1.5 text-right font-medium">Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.04]">
-              {visibleRows.map((tx) => (
-                <tr
-                  key={tx.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    recordWidgetClick('failed-transactions');
-                  }}
-                  className="cursor-pointer hover:bg-white/[0.04]"
-                >
-                  <td className="py-1.5 pr-2">
-                    <div className="font-medium text-zinc-200">{tx.merchant}</div>
-                    <div className="font-mono text-[10px] text-zinc-500">
-                      {tx.id} · {tx.timestamp}
-                    </div>
-                  </td>
-                  <td className="py-1.5 pr-2">
-                    <Badge tone={tx.code === 'gateway_502' ? 'rose' : 'amber'}>
-                      {tx.code}
-                    </Badge>
-                  </td>
-                  {size === 'expanded' && (
-                    <td className="py-1.5 pr-2 text-zinc-400">{tx.gateway}</td>
-                  )}
-                  {size === 'expanded' && (
-                    <td className="py-1.5 pr-2 text-zinc-400">{tx.method}</td>
-                  )}
-                  <td className="py-1.5 text-right font-mono text-zinc-200 tabular-nums">
-                    {tx.currency}{' '}
-                    {tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </td>
-                </tr>
-              ))}
+              {visibleRows.map((tx) => {
+                const isSelected = selectedTxIds.includes(tx.id);
+                const status = txStatusOverrides[tx.id];
+
+                return (
+                  <tr
+                    key={tx.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleTxSelection(tx.id);
+                      recordWidgetClick('failed-transactions');
+                    }}
+                    className={`cursor-pointer transition-colors ${
+                      isSelected ? 'bg-[#6366F1]/10' : 'hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <td className="py-1.5 pr-1.5">
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-3.5 w-3.5 items-center justify-center rounded border ${
+                          isSelected
+                            ? 'border-[#6366F1] bg-[#6366F1] text-white'
+                            : 'border-white/[0.2] bg-transparent'
+                        }`}
+                      >
+                        {isSelected && <Check className="h-2.5 w-2.5" />}
+                      </span>
+                    </td>
+                    <td className="py-1.5 pr-2">
+                      <div className="font-medium text-zinc-200">{tx.merchant}</div>
+                      <div className="font-mono text-[10px] text-zinc-500">
+                        {tx.id} · {tx.timestamp}
+                      </div>
+                    </td>
+                    <td className="py-1.5 pr-2">
+                      {status === 'retried' ? (
+                        <Badge tone="emerald">Retried ✓</Badge>
+                      ) : status === 'escalated' ? (
+                        <Badge tone="amber">Escalated</Badge>
+                      ) : (
+                        <Badge tone={tx.code === 'gateway_502' ? 'rose' : 'amber'}>
+                          {tx.code}
+                        </Badge>
+                      )}
+                    </td>
+                    {size === 'expanded' && (
+                      <td className="py-1.5 pr-2 text-zinc-400">{tx.gateway}</td>
+                    )}
+                    {size === 'expanded' && (
+                      <td className="py-1.5 pr-2 text-zinc-400">{tx.method}</td>
+                    )}
+                    <td className="py-1.5 text-right font-mono text-zinc-200 tabular-nums">
+                      {tx.currency}{' '}
+                      {tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
