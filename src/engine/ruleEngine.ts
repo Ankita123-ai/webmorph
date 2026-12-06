@@ -12,10 +12,7 @@ function escapeRegex(value: string): string {
 
 function matchesKeyword(normalizedText: string, keyword: string): boolean {
   const escaped = escapeRegex(keyword.toLowerCase());
-  const pattern = new RegExp(
-    `(^|[\\s.,!?;:'"()\\[\\]{}])${escaped}($|[\\s.,!?;:'"()\\[\\]{}])`,
-    'iu',
-  );
+  const pattern = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i');
   return pattern.test(normalizedText);
 }
 

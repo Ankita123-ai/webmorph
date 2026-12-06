@@ -9,7 +9,6 @@ import {
 } from 'recharts';
 import { ERROR_RATE_SERIES } from '../../data/mockPaymentsData';
 import { useSimulationStore } from '../../store/simulationStore';
-import { useWorkflowStore } from '../../store/workflowStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { ChartTooltip } from '../ui/ChartTooltip';
@@ -18,7 +17,6 @@ import { MetricHeader } from '../ui/MetricHeader';
 export function ErrorRateWidget({ size }: WidgetProps) {
   const incidentProgress = useSimulationStore((s) => s.incidentProgress);
   const slaBreached = useSimulationStore((s) => s.slaBreached);
-  const incidentResolved = useWorkflowStore((s) => s.incidentResolved);
 
   const liveSeries =
     incidentProgress > 0
@@ -36,11 +34,7 @@ export function ErrorRateWidget({ size }: WidgetProps) {
             rate5xx: Number((pt.rate5xx + added5xx).toFixed(2)),
           };
         })
-      : incidentResolved
-        ? ERROR_RATE_SERIES.map((pt, idx) =>
-            idx >= ERROR_RATE_SERIES.length - 2 ? { ...pt, rate5xx: 0.04 } : pt,
-          )
-        : ERROR_RATE_SERIES;
+      : ERROR_RATE_SERIES;
 
   const latest5xx = liveSeries[liveSeries.length - 1]?.rate5xx ?? 0.08;
   const latest4xx = liveSeries[liveSeries.length - 1]?.rate4xx ?? 0.38;

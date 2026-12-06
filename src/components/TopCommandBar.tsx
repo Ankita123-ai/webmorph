@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Accessibility,
-  BarChart3,
   Braces,
   ChevronDown,
   Columns2,
@@ -9,13 +8,11 @@ import {
   Eye,
   FlaskConical,
   Focus,
-  GitCompareArrows,
   HelpCircle,
   History,
   Keyboard,
   Layers,
   Link2,
-  Lock,
   Menu,
   Mic,
   MicOff,
@@ -29,15 +26,9 @@ import {
   Sun,
   ThumbsDown,
   ThumbsUp,
-  Unlock,
 } from 'lucide-react';
 import { getClickComparison } from '../engine/intentMetadata';
 import type { UserRole } from '../engine/types';
-import { useExplainabilityStore } from '../store/explainabilityStore';
-import {
-  useContextExtensionStore,
-  type SpeechLocale,
-} from '../store/contextExtensionStore';
 import { useFeedbackStore } from '../store/feedbackStore';
 import { buildShareUrl, useMorphStore } from '../store/morphStore';
 import type { RightDrawerTab } from './RightDrawer';
@@ -132,10 +123,6 @@ export function TopCommandBar({
   const layoutVote = useFeedbackStore((s) => s.layoutVotes[currentSpec.intent]);
   const voteLayout = useFeedbackStore((s) => s.voteLayout);
   const resetLearning = useFeedbackStore((s) => s.resetLearning);
-  const layoutLocked = useExplainabilityStore((s) => s.layoutLocked);
-  const toggleLayoutLock = useExplainabilityStore((s) => s.toggleLayoutLock);
-  const speechLocale = useContextExtensionStore((s) => s.speechLocale);
-  const setSpeechLocale = useContextExtensionStore((s) => s.setSpeechLocale);
 
   const isMorphed = currentSpec.intent !== 'full_dashboard';
   const comparison = getClickComparison(currentSpec.intent);
@@ -237,7 +224,7 @@ export function TopCommandBar({
     }
     try {
       const recognition = new RecognitionCtor();
-      recognition.lang = speechLocale;
+      recognition.lang = 'en-US';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
       recognition.onresult = (event) => {
@@ -329,23 +316,10 @@ export function TopCommandBar({
               onChange={(e) => setCommandInputDraft(e.target.value)}
               aria-label="Describe operational intent"
               placeholder="Morph layout (e.g. 'failed transactions')..."
-              className="w-full rounded-[8px] border bg-[var(--surface)] py-1.5 pl-8 pr-36 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none sm:pr-44"
+              className="w-full rounded-[8px] border bg-[var(--surface)] py-1.5 pl-8 pr-24 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none sm:pr-32"
               style={{ borderColor: 'var(--border)' }}
             />
             <div className="absolute right-1 flex items-center gap-1">
-              <select
-                aria-label="Speech recognition language"
-                title="Voice language (en-IN, hi-IN, kn-IN)"
-                value={speechLocale}
-                onChange={(e) => setSpeechLocale(e.target.value as SpeechLocale)}
-                className="h-6 rounded-[6px] border bg-[var(--bg)] px-1 font-mono text-[10px] text-[var(--muted)] focus:outline-none"
-                style={{ borderColor: 'var(--border)' }}
-              >
-                <option value="en-IN">en-IN</option>
-                <option value="hi-IN">hi-IN</option>
-                <option value="kn-IN">kn-IN</option>
-              </select>
-
               <button
                 type="button"
                 onClick={handleVoiceInput}
@@ -575,32 +549,6 @@ export function TopCommandBar({
             <Accessibility className="h-3.5 w-3.5" />
           </button>
 
-          {/* Visible Lock Layout toggle */}
-          <button
-            type="button"
-            onClick={toggleLayoutLock}
-            aria-pressed={layoutLocked}
-            aria-label={layoutLocked ? 'Unlock layout' : 'Lock layout'}
-            title={
-              layoutLocked
-                ? 'Layout locked (automatic morphs & suggestions paused)'
-                : 'Lock layout (pause automatic morphs & suggestions)'
-            }
-            className={`hidden h-8 items-center gap-1 rounded-[8px] border px-2 text-xs font-medium transition-colors md:inline-flex ${
-              layoutLocked
-                ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                : 'bg-[var(--surface)] text-[var(--text)] hover:border-[var(--border-strong)]'
-            }`}
-            style={!layoutLocked ? { borderColor: 'var(--border)' } : undefined}
-          >
-            {layoutLocked ? (
-              <Lock className="h-3.5 w-3.5" />
-            ) : (
-              <Unlock className="h-3.5 w-3.5" />
-            )}
-            {layoutLocked && <span className="text-[11px]">Locked</span>}
-          </button>
-
           {/* Focus Mode indicator when active */}
           {focusMode && (
             <button
@@ -658,9 +606,7 @@ export function TopCommandBar({
                     [
                       { id: 'signals', label: 'Context Signals (7)', key: 'S', icon: SlidersHorizontal },
                       { id: 'why', label: 'Why this layout?', key: 'W', icon: HelpCircle },
-                      { id: 'diff', label: 'What changed (Diff)', key: 'M', icon: GitCompareArrows },
                       { id: 'log', label: 'Adaptation Log', key: 'L', icon: History },
-                      { id: 'eval', label: 'Evaluation Suite', key: 'E', icon: BarChart3 },
                       { id: 'developer', label: 'Developer JSON', key: 'D', icon: Braces },
                       { id: 'simulator', label: 'Incident & Device Lab', key: 'I', icon: FlaskConical },
                     ] as const
@@ -736,27 +682,6 @@ export function TopCommandBar({
                       Focus Mode
                     </span>
                     <kbd className="font-mono text-[10px] text-[var(--muted)]">F</kbd>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleLayoutLock();
-                      setPanelsMenuOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between rounded-[6px] px-2 py-1.5 text-xs text-[var(--text)] hover:bg-white/[0.06]"
-                  >
-                    <span className="flex items-center gap-2">
-                      {layoutLocked ? (
-                        <Lock className="h-3.5 w-3.5 text-amber-300" />
-                      ) : (
-                        <Unlock className="h-3.5 w-3.5" />
-                      )}
-                      {layoutLocked ? 'Unlock layout' : 'Lock layout'}
-                    </span>
-                    {layoutLocked && (
-                      <span className="font-mono text-[10px] text-amber-300">LOCKED</span>
-                    )}
                   </button>
 
                   <button

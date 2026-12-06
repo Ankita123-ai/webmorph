@@ -183,25 +183,6 @@ html.wm-a11y :focus-visible {
   color: #e4e4e7 !important;
 }
 
-/* Auto-detected high-contrast mode */
-html.wm-high-contrast {
-  --border: #4b5563;
-  --border-strong: #9ca3af;
-}
-
-html.wm-high-contrast body {
-  background-color: #000000;
-  color: #ffffff;
-}
-
-/* Auto-detected coarse pointer (touch): 44px minimum targets */
-html.wm-touch button,
-html.wm-touch select,
-html.wm-touch [role="tab"] {
-  min-height: 44px;
-  min-width: 44px;
-}
-
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

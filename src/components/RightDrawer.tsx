@@ -1,20 +1,16 @@
-import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
-  BarChart3,
   Braces,
   CheckCircle2,
   Cpu,
   FlaskConical,
-  GitCompareArrows,
   HelpCircle,
   History,
   Monitor,
   Pin,
   Radio,
   RotateCcw,
-  Search,
   SlidersHorizontal,
   Smartphone,
   Tablet,
@@ -27,24 +23,14 @@ import type {
   UserRole,
 } from '../engine/types';
 import { getWidgetById } from '../registry/widgetRegistry';
-import { useContextExtensionStore } from '../store/contextExtensionStore';
-import { useExplainabilityStore } from '../store/explainabilityStore';
 import { useFeedbackStore } from '../store/feedbackStore';
 import { useInteractionStore } from '../store/interactionStore';
 import { useMorphStore } from '../store/morphStore';
 import { useSimulationStore, type DeviceFrameMode } from '../store/simulationStore';
-import { EvalPanelContent } from './EvalPanelContent';
 import { Badge } from './ui/Badge';
 import { ProgressBar } from './ui/ProgressBar';
 
-export type RightDrawerTab =
-  | 'signals'
-  | 'why'
-  | 'diff'
-  | 'log'
-  | 'eval'
-  | 'developer'
-  | 'simulator';
+export type RightDrawerTab = 'signals' | 'why' | 'log' | 'developer' | 'simulator';
 
 interface RightDrawerProps {
   open: boolean;
@@ -61,9 +47,7 @@ const TABS: {
 }[] = [
   { id: 'signals', label: 'Signals', shortcut: 'S', icon: SlidersHorizontal },
   { id: 'why', label: 'Why', shortcut: 'W', icon: HelpCircle },
-  { id: 'diff', label: 'Diff', shortcut: 'M', icon: GitCompareArrows },
   { id: 'log', label: 'Log', shortcut: 'L', icon: History },
-  { id: 'eval', label: 'Eval', shortcut: 'E', icon: BarChart3 },
   { id: 'developer', label: 'JSON', shortcut: 'D', icon: Braces },
   { id: 'simulator', label: 'Lab', shortcut: 'I', icon: FlaskConical },
 ];
@@ -107,8 +91,6 @@ export function RightDrawer({
   onTabChange,
   onClose,
 }: RightDrawerProps) {
-  const [whyNotQuery, setWhyNotQuery] = useState('');
-
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const signals = useMorphStore((s) => s.signals);
   const history = useMorphStore((s) => s.history);
@@ -122,14 +104,7 @@ export function RightDrawer({
   const addToast = useMorphStore((s) => s.addToast);
 
   const adaptationLog = useFeedbackStore((s) => s.adaptationLog);
-  const hideCounts = useFeedbackStore((s) => s.counts[currentSpec.intent]);
   const resetLearning = useFeedbackStore((s) => s.resetLearning);
-
-  const lastDiff = useExplainabilityStore((s) => s.lastDiff);
-  const compoundBlend = useContextExtensionStore((s) => s.compoundBlend);
-  const autoDetected = useContextExtensionStore((s) => s.autoDetected);
-  const a11yOverrides = useContextExtensionStore((s) => s.overrides);
-  const setA11yOverride = useContextExtensionStore((s) => s.setOverride);
 
   const incidentActive = useSimulationStore((s) => s.incidentActive);
   const incidentProgress = useSimulationStore((s) => s.incidentProgress);
@@ -144,21 +119,6 @@ export function RightDrawer({
   const filterUsesByWidget = useInteractionStore((s) => s.filterUsesByWidget);
   const resetInteractions = useInteractionStore((s) => s.resetInteractions);
 
-  const visibleCutoff = (() => {
-    const visibleScores = currentSpec.scoreBreakdowns
-      .filter((b) => b.tier !== 'hidden')
-      .map((b) => b.finalScore);
-    if (visibleScores.length === 0) return 0.45;
-    return Math.min(...visibleScores);
-  })();
-
-  const hiddenBreakdowns = currentSpec.scoreBreakdowns.filter((b) => {
-    if (b.tier !== 'hidden') return false;
-    const title = getWidgetById(b.widgetId)?.title ?? b.widgetId;
-    const q = whyNotQuery.trim().toLowerCase();
-    if (!q) return true;
-    return title.toLowerCase().includes(q) || b.widgetId.toLowerCase().includes(q);
-  });
   const reducedMotion = a11yMode || signals.accessibility === 'reduced-motion';
   const confidencePct = Math.round(currentSpec.confidence * 100);
   const isMorphed = currentSpec.intent !== 'full_dashboard';
@@ -187,14 +147,10 @@ export function RightDrawer({
         >
           {/* Drawer Header & Tabs */}
           <div
-            className="flex items-center justify-between gap-2 border-b px-3 py-2"
+            className="flex items-center justify-between border-b px-3 py-2"
             style={{ borderColor: 'var(--border)' }}
           >
-            <div
-              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar"
-              role="tablist"
-              aria-label="Inspector panels"
-            >
+            <div className="flex items-center gap-1" role="tablist" aria-label="Inspector panels">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
@@ -206,7 +162,7 @@ export function RightDrawer({
                     aria-selected={active}
                     onClick={() => onTabChange(tab.id)}
                     title={`${tab.label} (${tab.shortcut})`}
-                    className="wm-accent-transition inline-flex shrink-0 items-center gap-1 rounded-[7px] px-2 py-1 text-[11px] font-medium"
+                    className="wm-accent-transition inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1 text-xs font-medium"
                     style={
                       active
                         ? {
@@ -406,24 +362,11 @@ export function RightDrawer({
                   </div>
                 </div>
 
-                {/* 7. Accessibility & Auto-Detected Environment Signals */}
-                <div className="wm-card space-y-2 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[var(--text)]">
-                      7. Accessibility
-                    </span>
-                    <Badge
-                      tone={
-                        autoDetected.reducedMotion ||
-                        autoDetected.highContrast ||
-                        autoDetected.coarsePointer
-                          ? 'emerald'
-                          : 'neutral'
-                      }
-                    >
-                      Auto-detected
-                    </Badge>
-                  </div>
+                {/* 7. Accessibility */}
+                <div className="wm-card space-y-1.5 p-3">
+                  <span className="text-[11px] font-semibold text-[var(--text)]">
+                    7. Accessibility
+                  </span>
                   <select
                     aria-label="Panel accessibility signal"
                     value={signals.accessibility}
@@ -439,80 +382,6 @@ export function RightDrawer({
                     <option value="low-vision">low-vision</option>
                     <option value="reduced-motion">reduced-motion</option>
                   </select>
-
-                  <div className="space-y-1 pt-1 text-[10px]">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[var(--muted)]">
-                        prefers-reduced-motion:{' '}
-                        <span className="font-mono text-[var(--text)]">
-                          {autoDetected.reducedMotion ? 'reduce' : 'no-preference'}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setA11yOverride(
-                            'reducedMotion',
-                            (a11yOverrides.reducedMotion ?? autoDetected.reducedMotion)
-                              ? false
-                              : true,
-                          )
-                        }
-                        className="rounded border px-1.5 py-0.5 font-mono text-[9px] text-[var(--text)]"
-                        style={{ borderColor: 'var(--border)' }}
-                      >
-                        {a11yOverrides.reducedMotion === null ? 'Auto' : 'Override'}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[var(--muted)]">
-                        prefers-contrast:{' '}
-                        <span className="font-mono text-[var(--text)]">
-                          {autoDetected.highContrast ? 'more' : 'normal'}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setA11yOverride(
-                            'highContrast',
-                            (a11yOverrides.highContrast ?? autoDetected.highContrast)
-                              ? false
-                              : true,
-                          )
-                        }
-                        className="rounded border px-1.5 py-0.5 font-mono text-[9px] text-[var(--text)]"
-                        style={{ borderColor: 'var(--border)' }}
-                      >
-                        {a11yOverrides.highContrast === null ? 'Auto' : 'Override'}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[var(--muted)]">
-                        pointer: coarse (44px):{' '}
-                        <span className="font-mono text-[var(--text)]">
-                          {autoDetected.coarsePointer ? 'touch' : 'fine'}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setA11yOverride(
-                            'coarsePointer',
-                            (a11yOverrides.coarsePointer ?? autoDetected.coarsePointer)
-                              ? false
-                              : true,
-                          )
-                        }
-                        className="rounded border px-1.5 py-0.5 font-mono text-[9px] text-[var(--text)]"
-                        style={{ borderColor: 'var(--border)' }}
-                      >
-                        {a11yOverrides.coarsePointer === null ? 'Auto' : 'Override'}
-                      </button>
-                    </div>
-                  </div>
                 </div>
               </div>
             )}
@@ -532,26 +401,6 @@ export function RightDrawer({
                   <div className="text-sm font-semibold text-[var(--text)]">
                     {currentSpec.label}
                   </div>
-                  {compoundBlend && (
-                    <div
-                      className="rounded-[8px] border p-2 text-[11px]"
-                      style={{
-                        borderColor:
-                          'color-mix(in srgb, var(--accent) 45%, var(--border))',
-                        backgroundColor:
-                          'color-mix(in srgb, var(--accent) 10%, transparent)',
-                      }}
-                    >
-                      <span className="font-semibold text-[var(--text)]">
-                        Compound Intent Blend:
-                      </span>{' '}
-                      <span className="text-[var(--muted)]">
-                        Merged <strong className="text-[var(--text)]">{compoundBlend.primaryLabel}</strong> +{' '}
-                        <strong className="text-[var(--text)]">{compoundBlend.secondaryLabel}</strong>{' '}
-                        with deduplicated steps because both scored closely.
-                      </span>
-                    </div>
-                  )}
                   <div className="space-y-1">
                     <div className="flex justify-between text-[11px] text-[var(--muted)]">
                       <span>Confidence</span>
@@ -655,202 +504,8 @@ export function RightDrawer({
                     </table>
                   </div>
                 </div>
-
-                {/* WHY NOT: "Why isn't X shown?" */}
-                <div className="wm-card space-y-2 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                      Why isn&apos;t X shown? ({currentSpec.hidden.length} hidden)
-                    </span>
-                    <span className="font-mono text-[10px] text-[var(--muted)]">
-                      cutoff {visibleCutoff.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="relative flex items-center">
-                    <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[var(--muted)]" />
-                    <input
-                      type="text"
-                      value={whyNotQuery}
-                      onChange={(e) => setWhyNotQuery(e.target.value)}
-                      placeholder="Why isn't Revenue Trend shown?"
-                      aria-label="Search hidden widgets"
-                      className="w-full rounded-[6px] border bg-[var(--bg)] py-1 pl-7 pr-2 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
-                      style={{ borderColor: 'var(--border)' }}
-                    />
-                  </div>
-                  {hiddenBreakdowns.length === 0 ? (
-                    <p className="text-[11px] text-[var(--muted)]">
-                      {currentSpec.hidden.length === 0
-                        ? 'All 20 widgets are currently visible.'
-                        : `No hidden widget matching "${whyNotQuery}".`}
-                    </p>
-                  ) : (
-                    <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                      {hiddenBreakdowns.map((b) => {
-                        const title = getWidgetById(b.widgetId)?.title ?? b.widgetId;
-                        const hides = hideCounts?.[b.widgetId]?.hide ?? 0;
-                        const gap = Math.max(0.01, visibleCutoff - b.finalScore);
-                        const explanation =
-                          hides >= 2 || b.userFeedback <= -0.8
-                            ? `${title} was hidden by user feedback (${b.userFeedback.toFixed(2)}); Pin it to restore.`
-                            : `${title} scored ${b.finalScore.toFixed(2)}, needs ${(b.finalScore + gap).toFixed(2)} to appear (gap ${gap.toFixed(2)}).`;
-
-                        return (
-                          <li
-                            key={b.widgetId}
-                            className="rounded-[8px] border p-2 text-[11px]"
-                            style={{
-                              borderColor: 'var(--border)',
-                              backgroundColor: 'var(--bg)',
-                            }}
-                          >
-                            <div className="font-medium text-[var(--text)]">
-                              {explanation}
-                            </div>
-                            <div className="mt-1 font-mono text-[10px] text-[var(--muted)] tabular-nums">
-                              base {b.baseWeight.toFixed(2)} + intent +
-                              {b.intentMatch.toFixed(2)} + urgency +
-                              {b.urgencyBoost.toFixed(2)} + feedback{' '}
-                              {b.userFeedback >= 0 ? '+' : ''}
-                              {b.userFeedback.toFixed(2)} = {b.finalScore.toFixed(2)}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
               </div>
             )}
-
-            {activeTab === 'diff' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                    What Changed (Last Morph)
-                  </span>
-                  {lastDiff && (
-                    <span className="font-mono text-[10px] text-[var(--muted)]">
-                      {lastDiff.timestamp}
-                    </span>
-                  )}
-                </div>
-
-                {!lastDiff ? (
-                  <div
-                    className="rounded-[10px] border border-dashed p-4 text-xs text-[var(--muted)]"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    Morph into an intent or change a signal to inspect the structural
-                    diff.
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 text-xs">
-                    <div className="wm-card p-3">
-                      <div className="text-[11px] text-[var(--muted)]">Transition</div>
-                      <div className="mt-0.5 font-semibold text-[var(--text)]">
-                        {lastDiff.fromLabel} → {lastDiff.toLabel}
-                      </div>
-                      <div className="mt-2 grid grid-cols-3 gap-1.5 font-mono text-[11px] tabular-nums">
-                        <div className="rounded bg-white/[0.03] px-2 py-1 text-[#10B981]">
-                          +{lastDiff.shown.length} shown
-                        </div>
-                        <div className="rounded bg-white/[0.03] px-2 py-1 text-rose-400">
-                          -{lastDiff.hidden.length} hidden
-                        </div>
-                        <div
-                          className="rounded bg-white/[0.03] px-2 py-1"
-                          style={{ color: 'var(--accent)' }}
-                        >
-                          {lastDiff.moved.length} moved
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="wm-card space-y-1.5 p-3">
-                      <div className="text-[11px] font-semibold text-[var(--text)]">
-                        Density, Navigation &amp; Controls
-                      </div>
-                      <div className="text-[11px] text-[var(--muted)]">
-                        Density:{' '}
-                        <span className="font-mono text-[var(--text)]">
-                          {lastDiff.densityBefore} → {lastDiff.densityAfter}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[var(--muted)]">
-                        Nav:{' '}
-                        <span className="font-mono text-[var(--text)]">
-                          [{lastDiff.navigationBefore.join(' › ')}] → [
-                          {lastDiff.navigationAfter.join(' › ')}]
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[var(--muted)]">
-                        Controls:{' '}
-                        <span className="font-mono text-[var(--text)]">
-                          [{lastDiff.controlsBefore.join(', ')}] → [
-                          {lastDiff.controlsAfter.join(', ')}]
-                        </span>
-                      </div>
-                    </div>
-
-                    {lastDiff.moved.length > 0 && (
-                      <div className="wm-card space-y-1.5 p-3">
-                        <div className="text-[11px] font-semibold text-[var(--text)]">
-                          Moved ({lastDiff.moved.length})
-                        </div>
-                        <ul className="max-h-36 space-y-1 overflow-y-auto text-[11px]">
-                          {lastDiff.moved.map((m) => (
-                            <li
-                              key={m.widgetId}
-                              className="flex items-center justify-between gap-2"
-                            >
-                              <span className="truncate text-[var(--text)]">
-                                {getWidgetById(m.widgetId)?.title ?? m.widgetId}
-                              </span>
-                              <span className="shrink-0 font-mono text-[10px] text-[var(--muted)]">
-                                {m.oldPosition} → {m.newPosition}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {lastDiff.shown.length > 0 && (
-                      <div className="wm-card space-y-1 p-3">
-                        <div className="text-[11px] font-semibold text-[#10B981]">
-                          Shown ({lastDiff.shown.length})
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          {lastDiff.shown.map((id) => (
-                            <Badge key={id} tone="emerald">
-                              {getWidgetById(id)?.title ?? id}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {lastDiff.hidden.length > 0 && (
-                      <div className="wm-card space-y-1 p-3">
-                        <div className="text-[11px] font-semibold text-rose-400">
-                          Hidden ({lastDiff.hidden.length})
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          {lastDiff.hidden.map((id) => (
-                            <Badge key={id} tone="rose">
-                              {getWidgetById(id)?.title ?? id}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'eval' && <EvalPanelContent />}
 
             {activeTab === 'log' && (
               <div className="space-y-3">
