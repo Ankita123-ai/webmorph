@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Sparkles, X } from 'lucide-react';
+import { useExplainabilityStore } from '../store/explainabilityStore';
 import { useInteractionStore } from '../store/interactionStore';
 import { useMorphStore } from '../store/morphStore';
 
@@ -7,16 +8,18 @@ export function ImplicitIntentChip() {
   const activeSuggestion = useInteractionStore((s) => s.activeSuggestion);
   const acceptSuggestion = useInteractionStore((s) => s.acceptSuggestion);
   const dismissSuggestion = useInteractionStore((s) => s.dismissSuggestion);
+  const layoutLocked = useExplainabilityStore((s) => s.layoutLocked);
   const a11yMode = useMorphStore((s) => s.a11yMode);
   const reducedMotion = useMorphStore(
     (s) => s.signals.accessibility === 'reduced-motion',
   );
 
   const instant = a11yMode || reducedMotion;
+  const visibleSuggestion = layoutLocked ? null : activeSuggestion;
 
   return (
     <AnimatePresence>
-      {activeSuggestion && (
+      {visibleSuggestion && (
         <motion.aside
           aria-label="Implicit intent suggestion"
           initial={{ opacity: 0, y: instant ? 0 : 12, scale: instant ? 1 : 0.96 }}
@@ -36,7 +39,7 @@ export function ImplicitIntentChip() {
                 className="h-3.5 w-3.5 shrink-0"
                 style={{ color: 'var(--accent)' }}
               />
-              <span>Looks like you&apos;re {activeSuggestion.label}. Morph?</span>
+              <span>Looks like you&apos;re {visibleSuggestion.label}. Morph?</span>
             </div>
             <button
               type="button"
@@ -50,7 +53,7 @@ export function ImplicitIntentChip() {
           </div>
 
           <div className="mt-1.5 flex flex-wrap gap-1">
-            {activeSuggestion.evidence.map((ev) => (
+            {visibleSuggestion.evidence.map((ev) => (
               <span
                 key={ev}
                 className="rounded-[5px] border px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)]"

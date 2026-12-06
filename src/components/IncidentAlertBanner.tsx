@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { useExplainabilityStore } from '../store/explainabilityStore';
 import { useMorphStore } from '../store/morphStore';
 import { useSimulationStore } from '../store/simulationStore';
 
@@ -10,6 +11,7 @@ export function IncidentAlertBanner() {
   const resolveIncident = useSimulationStore((s) => s.resolveIncident);
   const dismissSlaAlert = useSimulationStore((s) => s.dismissSlaAlert);
 
+  const layoutLocked = useExplainabilityStore((s) => s.layoutLocked);
   const currentIntent = useMorphStore((s) => s.currentSpec.intent);
   const submitIntent = useMorphStore((s) => s.submitIntent);
 
@@ -17,7 +19,12 @@ export function IncidentAlertBanner() {
 
   const live5xx = (0.08 + incidentProgress * 1.76).toFixed(2);
 
-  if (slaBreached && !slaAlertDismissed && currentIntent !== 'investigate_failures') {
+  if (
+    slaBreached &&
+    !slaAlertDismissed &&
+    !layoutLocked &&
+    currentIntent !== 'investigate_failures'
+  ) {
     return (
       <div
         role="alert"

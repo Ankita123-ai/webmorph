@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, SkipForward, Square } from 'lucide-react';
+import { useExplainabilityStore } from '../store/explainabilityStore';
 import { useMorphStore } from '../store/morphStore';
 
 interface DemoStep {
@@ -75,6 +76,7 @@ export function PresenterMode({ active, onStop }: PresenterModeProps) {
   const setSignals = useMorphStore((s) => s.setSignals);
   const resetSpec = useMorphStore((s) => s.resetSpec);
   const setCommandInputDraft = useMorphStore((s) => s.setCommandInputDraft);
+  const layoutLocked = useExplainabilityStore((s) => s.layoutLocked);
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -89,7 +91,7 @@ export function PresenterMode({ active, onStop }: PresenterModeProps) {
       return;
     }
 
-    if (paused) {
+    if (paused || layoutLocked) {
       clearTimers();
       return;
     }
@@ -159,6 +161,7 @@ export function PresenterMode({ active, onStop }: PresenterModeProps) {
     setSignals,
     resetSpec,
     setCommandInputDraft,
+    layoutLocked,
     onStop,
   ]);
 

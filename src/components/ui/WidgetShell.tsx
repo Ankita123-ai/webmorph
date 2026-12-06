@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { EyeOff, Maximize2, Minimize2, MinusCircle, Pin, Square } from 'lucide-react';
 import { useFeedbackStore } from '../../store/feedbackStore';
+import { useExplainabilityStore } from '../../store/explainabilityStore';
 import { useInteractionStore } from '../../store/interactionStore';
 import { useMorphStore } from '../../store/morphStore';
 import type { WidgetRegistryEntry, WidgetSize } from '../../types/widget';
@@ -43,6 +44,9 @@ export function WidgetShell({
   const markNotUseful = useFeedbackStore((s) => s.markNotUseful);
   const addDwell = useInteractionStore((s) => s.addDwell);
   const recordWidgetClick = useInteractionStore((s) => s.recordWidgetClick);
+  const diffHighlighted = useExplainabilityStore((s) =>
+    s.highlightedWidgetIds.includes(entry.id),
+  );
 
   const dwellTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -98,17 +102,23 @@ export function WidgetShell({
       onMouseLeave={handleMouseLeave}
       className={`wm-card group flex min-w-0 flex-col justify-between overflow-hidden p-3 ${className}`}
       style={
-        highlighted
+        diffHighlighted
           ? {
-              borderColor: 'color-mix(in srgb, var(--accent) 65%, transparent)',
+              borderColor: 'var(--accent)',
               boxShadow:
-                '0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), var(--shadow-card)',
+                '0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), var(--shadow-card)',
             }
-          : isPinned
+          : highlighted
             ? {
-                borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
+                borderColor: 'color-mix(in srgb, var(--accent) 65%, transparent)',
+                boxShadow:
+                  '0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), var(--shadow-card)',
               }
-            : undefined
+            : isPinned
+              ? {
+                  borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
+                }
+              : undefined
       }
     >
       <header className="mb-2 flex items-start justify-between gap-2">

@@ -136,10 +136,18 @@ export function App() {
         e.preventDefault();
         setDrawerTab('why');
         setDrawerOpen((prev) => (drawerTab === 'why' ? !prev : true));
+      } else if (lower === 'm') {
+        e.preventDefault();
+        setDrawerTab('diff');
+        setDrawerOpen((prev) => (drawerTab === 'diff' ? !prev : true));
       } else if (lower === 'l') {
         e.preventDefault();
         setDrawerTab('log');
         setDrawerOpen((prev) => (drawerTab === 'log' ? !prev : true));
+      } else if (lower === 'e') {
+        e.preventDefault();
+        setDrawerTab('eval');
+        setDrawerOpen((prev) => (drawerTab === 'eval' ? !prev : true));
       } else if (lower === 'd') {
         e.preventDefault();
         setDrawerTab('developer');
