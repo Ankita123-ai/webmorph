@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Accessibility,
   Command,
@@ -78,9 +78,28 @@ export function TopCommandBar({
   onStartDemo,
 }: TopCommandBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const helpMenuRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [listening, setListening] = useState(false);
+
+  useEffect(() => {
+    if (!helpOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (helpMenuRef.current && !helpMenuRef.current.contains(e.target as Node)) {
+        setHelpOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHelpOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [helpOpen]);
 
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const signals = useMorphStore((s) => s.signals);
@@ -241,7 +260,7 @@ export function TopCommandBar({
                 onChange={(e) => setCommandInputDraft(e.target.value)}
                 aria-label="Describe operational intent"
                 placeholder="Type or speak an intent (e.g. 'Investigate failed transactions')..."
-                className="w-full rounded-[8px] border bg-[var(--surface)] py-1.5 pl-8 pr-36 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+                className="w-full rounded-[8px] border bg-[var(--surface)] py-1.5 pl-8 pr-28 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none sm:pr-36"
                 style={{ borderColor: 'var(--border)' }}
               />
               <div className="absolute right-1.5 flex items-center gap-1">
@@ -328,7 +347,7 @@ export function TopCommandBar({
             </button>
 
             {/* Help Menu (Replay Tour + Shortcuts) */}
-            <div className="relative">
+            <div ref={helpMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setHelpOpen((prev) => !prev)}

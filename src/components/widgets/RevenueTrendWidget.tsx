@@ -23,7 +23,7 @@ export function RevenueTrendWidget({ size }: WidgetProps) {
       <div className="flex flex-col gap-2">
         <MetricHeader value={totalGross} delta="+14.2%" deltaPositive />
         <div className="h-14 w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <AreaChart data={REVENUE_TREND_24H} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="revCompactFill" x1="0" y1="0" x2="0" y2="1">
@@ -83,7 +83,7 @@ export function RevenueTrendWidget({ size }: WidgetProps) {
       </div>
 
       <div className={size === 'expanded' ? 'h-52 w-full' : 'h-36 w-full'}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
           <AreaChart data={REVENUE_TREND_24H} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
             <defs>
               <linearGradient id="revIndigoFill" x1="0" y1="0" x2="0" y2="1">

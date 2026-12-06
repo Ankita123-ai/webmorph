@@ -35,7 +35,7 @@ export function RetryRecoveryWidget({ size }: WidgetProps) {
       <MetricHeader value="$482.4K" delta="3,264 recovered" deltaPositive secondary="67.7% net save" />
 
       <div className={size === 'expanded' ? 'h-44 w-full' : 'h-32 w-full'}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
           <BarChart data={RETRY_RECOVERY_STATS} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
             <XAxis
               dataKey="attempt"

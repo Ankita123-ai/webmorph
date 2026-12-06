@@ -68,7 +68,7 @@ export function WidgetShell({
     <article
       data-widget-id={entry.id}
       data-widget-size={size}
-      className={`wm-card group flex flex-col justify-between p-4 ${className}`}
+      className={`wm-card group flex min-w-0 flex-col justify-between overflow-hidden p-4 ${className}`}
       style={
         highlighted
           ? {

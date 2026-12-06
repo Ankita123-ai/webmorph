@@ -22,7 +22,7 @@ export function ErrorRateWidget({ size }: WidgetProps) {
           <Badge tone="emerald">Below 0.50% SLA</Badge>
         </div>
         <div className="h-12 w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <LineChart data={ERROR_RATE_SERIES}>
               <Line
                 type="monotone"
@@ -55,7 +55,7 @@ export function ErrorRateWidget({ size }: WidgetProps) {
       </div>
 
       <div className={size === 'expanded' ? 'h-48 w-full' : 'h-36 w-full'}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
           <LineChart data={ERROR_RATE_SERIES} margin={{ top: 6, right: 6, bottom: 0, left: -24 }}>
             <XAxis
               dataKey="time"

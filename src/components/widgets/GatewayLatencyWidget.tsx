@@ -48,7 +48,7 @@ export function GatewayLatencyWidget({ size }: WidgetProps) {
       </div>
 
       <div className={size === 'expanded' ? 'h-48 w-full' : 'h-36 w-full'}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
           <LineChart data={GATEWAY_LATENCY} margin={{ top: 6, right: 6, bottom: 0, left: -20 }}>
             <XAxis
               dataKey="time"

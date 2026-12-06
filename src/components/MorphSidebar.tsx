@@ -29,18 +29,26 @@ export function MorphSidebar() {
   const stepButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const currentSpec = useMorphStore((s) => s.currentSpec);
+  const a11yMode = useMorphStore((s) => s.a11yMode);
+  const reducedMotionSignal = useMorphStore(
+    (s) => s.signals.accessibility === 'reduced-motion',
+  );
   const activeStepIndex = useMorphStore((s) => s.activeStepIndex);
   const setActiveStepIndex = useMorphStore((s) => s.setActiveStepIndex);
   const activeCategoryFilter = useMorphStore((s) => s.activeCategoryFilter);
   const setCategoryFilter = useMorphStore((s) => s.setCategoryFilter);
 
   const isFullDashboard = currentSpec.intent === 'full_dashboard';
+  const instantScroll = a11yMode || reducedMotionSignal;
 
   const handleSelectStep = (idx: number, widgetId?: string) => {
     setActiveStepIndex(idx);
     if (widgetId) {
       const target = document.querySelector(`[data-widget-id="${widgetId}"]`);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      target?.scrollIntoView({
+        behavior: instantScroll ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
     }
   };
 

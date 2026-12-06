@@ -12,25 +12,26 @@
 - **Step 6A (Complete):** Visual design overhaul with CSS tokens (`#0B0D12` bg, `#12151C` surface, `#1F2430` border, `#E6E8EE` text, `#8B93A7` muted), Google Fonts (`Inter` + `JetBrains Mono`), 300ms intent accent theming (`--accent`) + header radial glow, dense gap-free masonry Full Dashboard grid, and Light/Dark theme toggle respecting `prefers-color-scheme`.
 - **Step 6B (Complete):** First-visit 4-step Guided Tour (`OnboardingTour.tsx`), full fuzzy-search `Ctrl+K` Command Palette (`CommandPalette.tsx`), `?` Keyboard Shortcuts overlay (`ShortcutsModal.tsx`), `"Analyzing intent..."` meter (`AnalyzingBanner.tsx`), `aria-live` action toasts (`ToastContainer.tsx`), friendly low-confidence banner (`LowConfidenceBanner.tsx`), mobile sticky Back/Next nav (`MobileStickyNav.tsx`), and responsive pass (`360px`, `768px`, `1280px`).
 - **Step 6C (Complete):** Presenter Mode (`PresenterMode.tsx`), Voice Input (`TopCommandBar.tsx`), Personas (`Ops Engineer`, `Executive`, `Support Agent`), Intent Confidence & `"Did we get it right?"` prompt (`ConfidenceVerifyBanner.tsx`), Live Metrics Strip (`MetricsStrip.tsx`), and Share Layout URL encoding/restoration (`ControlsBar.tsx`, `morphStore.ts`).
-- **Step 6D (Complete):** Real Gemini AI intent inference with safe rule-engine fallback:
-  - **`api/intent.ts`**: Vercel Web Standard `POST(request: Request)` serverless handler that reads `{ text, signals }`, calls the Gemini REST API (`generateContent` with `responseMimeType: 'application/json'`) using `process.env.GEMINI_API_KEY` and `process.env.GEMINI_MODEL`, manually validates `{ intent, confidence, reasons }`, and returns `400`/`500`/`502` on invalid input/output without ever logging or returning the API key.
-  - **Client Timeout & Fallback (`src/store/morphStore.ts`, `src/engine/ruleEngine.ts`)**: `submitIntent` calls `/api/intent` with a 3-second `AbortController` timeout. When valid, `buildLayoutSpecForIntent()` combines the AI-chosen `intent`, `confidence`, and `reasons` with the rule-engine layout builder (`applyContextSignals` + `applyFeedbackAndRanking`). On failure, timeout, or unknown intent, it silently falls back to `detectIntent()`.
-  - **Source Badge (`src/components/TopCommandBar.tsx`)**: Displays `"AI"` when Gemini answered or `"Rules (offline)"` otherwise.
+- **Step 6D (Complete):** Real Gemini AI intent inference (`api/intent.ts`) with 3-second client timeout, `buildLayoutSpecForIntent()` builder, silent rule-engine fallback, `"AI"` / `"Rules (offline)"` badge, and `.env.example`.
+- **Step 6E (Complete — Final QA):**
+  - Audited all `localStorage` usage (`feedbackStore.ts` and `App.tsx`) — every read, write, and remove is wrapped in `try/catch`.
+  - Added `minWidth={0} minHeight={0}` to all Recharts `<ResponsiveContainer>` instances (`ErrorRateWidget`, `GatewayLatencyWidget`, `RetryRecoveryWidget`, `RevenueTrendWidget`) to prevent zero-dimension console warnings during layout morphs.
+  - Added outside-click and `Escape` dismissal to the `TopCommandBar` Help menu, `min-w-0 overflow-hidden` on `WidgetShell` cards, mobile `pr-28 sm:pr-36` command input padding at `360px`, and reduced-motion `scrollIntoView` handling in `MorphSidebar` and `OnboardingTour`.
+  - Authored `README.md` with overview, screenshot placeholders, SNH-WD-02 expected-output mapping, architecture, setup, and tech stack.
 
 ---
 
 ## Environment Variables (`.env.example`)
 
-Copy `.env.example` to `.env.local` (for `vercel dev`) or set these in Vercel Project Settings:
-
 | Variable | Description | Default |
 |---|---|---|
-| `GEMINI_API_KEY` | Google Gemini API key used server-side by `api/intent.ts` (never exposed to the client or returned in responses) | *(required for AI mode)* |
+| `GEMINI_API_KEY` | Google Gemini API key used server-side by `api/intent.ts` (never logged or returned) | *(required for AI mode)* |
 | `GEMINI_MODEL` | Gemini model ID for `generateContent` | `gemini-2.5-flash` |
 
 ---
 
-## Verification Status
+## Final Verification Status
 
-- `npm run build` (`tsc -b && vite build`): Verified cleanly after Step 6D edits.
-- `npm run lint` (`oxlint`): Verified cleanly with 0 warnings and 0 errors.
+- `npm run build` (`tsc -b && vite build`): Verified after Step 6E edits.
+- `npm run lint` (`oxlint`): Verified after Step 6E edits.
+- `api/intent.ts` strict TypeScript check: Verified cleanly.

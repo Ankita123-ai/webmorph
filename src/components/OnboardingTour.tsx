@@ -61,7 +61,7 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
         setRect(null);
         return;
       }
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      el.scrollIntoView({ behavior: 'auto', block: 'nearest' });
       const box = el.getBoundingClientRect();
       setRect({
         top: Math.max(8, box.top - 4),
