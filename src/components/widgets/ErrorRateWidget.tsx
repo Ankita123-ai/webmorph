@@ -8,26 +8,58 @@ import {
   YAxis,
 } from 'recharts';
 import { ERROR_RATE_SERIES } from '../../data/mockPaymentsData';
+import { useSimulationStore } from '../../store/simulationStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { ChartTooltip } from '../ui/ChartTooltip';
 import { MetricHeader } from '../ui/MetricHeader';
 
 export function ErrorRateWidget({ size }: WidgetProps) {
+  const incidentProgress = useSimulationStore((s) => s.incidentProgress);
+  const slaBreached = useSimulationStore((s) => s.slaBreached);
+
+  const liveSeries =
+    incidentProgress > 0
+      ? ERROR_RATE_SERIES.map((pt, idx) => {
+          if (idx < ERROR_RATE_SERIES.length - 3) return pt;
+          const rampFactor =
+            idx === ERROR_RATE_SERIES.length - 3
+              ? 0.4
+              : idx === ERROR_RATE_SERIES.length - 2
+                ? 0.75
+                : 1.0;
+          const added5xx = Number((incidentProgress * 1.76 * rampFactor).toFixed(2));
+          return {
+            ...pt,
+            rate5xx: Number((pt.rate5xx + added5xx).toFixed(2)),
+          };
+        })
+      : ERROR_RATE_SERIES;
+
+  const latest5xx = liveSeries[liveSeries.length - 1]?.rate5xx ?? 0.08;
+  const latest4xx = liveSeries[liveSeries.length - 1]?.rate4xx ?? 0.38;
+  const totalErr = Number((latest5xx + latest4xx).toFixed(2));
+
   if (size === 'compact') {
     return (
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <MetricHeader value="0.46%" delta="-0.15%" deltaPositive />
-          <Badge tone="emerald">Below 0.50% SLA</Badge>
+          <MetricHeader
+            value={`${totalErr.toFixed(2)}%`}
+            delta={slaBreached ? `+${(latest5xx - 0.08).toFixed(2)}%` : '-0.15%'}
+            deltaPositive={!slaBreached}
+          />
+          <Badge tone={slaBreached ? 'rose' : 'emerald'}>
+            {slaBreached ? 'SLA Breached' : 'Below 0.50% SLA'}
+          </Badge>
         </div>
         <div className="h-12 w-full">
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-            <LineChart data={ERROR_RATE_SERIES}>
+            <LineChart data={liveSeries}>
               <Line
                 type="monotone"
                 dataKey="rate5xx"
-                stroke="#6366F1"
+                stroke={slaBreached ? '#F43F5E' : '#6366F1'}
                 strokeWidth={1.75}
                 dot={false}
                 isAnimationActive={false}
@@ -50,13 +82,18 @@ export function ErrorRateWidget({ size }: WidgetProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <MetricHeader value="0.08% 5xx" secondary="0.38% 4xx · SLA 0.50%" />
-        <Badge tone="emerald">Recovered</Badge>
+        <MetricHeader
+          value={`${latest5xx.toFixed(2)}% 5xx`}
+          secondary={`${latest4xx.toFixed(2)}% 4xx · SLA 0.50%`}
+        />
+        <Badge tone={slaBreached ? 'rose' : 'emerald'}>
+          {slaBreached ? 'SLA Breached' : 'Recovered'}
+        </Badge>
       </div>
 
       <div className={size === 'expanded' ? 'h-48 w-full' : 'h-36 w-full'}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-          <LineChart data={ERROR_RATE_SERIES} margin={{ top: 6, right: 6, bottom: 0, left: -24 }}>
+          <LineChart data={liveSeries} margin={{ top: 6, right: 6, bottom: 0, left: -24 }}>
             <XAxis
               dataKey="time"
               tick={{ fill: '#71717A', fontSize: 10 }}
@@ -70,7 +107,11 @@ export function ErrorRateWidget({ size }: WidgetProps) {
               tickFormatter={(v: number) => `${v}%`}
             />
             <Tooltip content={<ChartTooltip valueSuffix="%" />} />
-            <ReferenceLine y={0.5} stroke="#71717A" strokeDasharray="3 3" />
+            <ReferenceLine
+              y={0.5}
+              stroke={slaBreached ? '#F43F5E' : '#71717A'}
+              strokeDasharray="3 3"
+            />
             <Line
               type="monotone"
               dataKey="rate4xx"
@@ -84,9 +125,13 @@ export function ErrorRateWidget({ size }: WidgetProps) {
               type="monotone"
               dataKey="rate5xx"
               name="5xx Gateway"
-              stroke="#6366F1"
+              stroke={slaBreached ? '#F43F5E' : '#6366F1'}
               strokeWidth={2}
-              dot={size === 'expanded' ? { r: 2.5, fill: '#6366F1' } : false}
+              dot={
+                size === 'expanded'
+                  ? { r: 2.5, fill: slaBreached ? '#F43F5E' : '#6366F1' }
+                  : false
+              }
               isAnimationActive={false}
             />
           </LineChart>
@@ -95,8 +140,14 @@ export function ErrorRateWidget({ size }: WidgetProps) {
 
       {size === 'expanded' && (
         <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-xs text-zinc-400">
-          <span>12:30 Spike (0.41% 5xx) traced to Adyen US-East TLS rotation</span>
-          <span className="font-mono text-zinc-300">MTTR 18m</span>
+          <span>
+            {slaBreached
+              ? `Active incident spike (${latest5xx.toFixed(2)}% 5xx) exceeding 0.50% SLA`
+              : '12:30 Spike (0.41% 5xx) traced to Adyen US-East TLS rotation'}
+          </span>
+          <span className="font-mono text-zinc-300">
+            {slaBreached ? 'LIVE' : 'MTTR 18m'}
+          </span>
         </div>
       )}
     </div>

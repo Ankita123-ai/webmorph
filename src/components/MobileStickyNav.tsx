@@ -19,7 +19,7 @@ export function MobileStickyNav() {
   return (
     <nav
       aria-label="Mobile workflow step navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t px-4 py-2.5 backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-7 z-30 border-t px-4 py-2 backdrop-blur-md md:hidden"
       style={{
         borderColor: 'var(--border-strong)',
         backgroundColor: 'color-mix(in srgb, var(--surface) 94%, transparent)',

@@ -1,5 +1,13 @@
+import { useEffect, useState } from 'react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'framer-motion';
-import { ArrowDown, ArrowLeft, ArrowRight, EyeOff } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ChevronRight,
+  EyeOff,
+} from 'lucide-react';
 import { WIDGET_REGISTRY, getWidgetById } from '../registry/widgetRegistry';
 import { useMorphStore } from '../store/morphStore';
 import type { WidgetRegistryEntry, WidgetSize } from '../types/widget';
@@ -63,6 +71,8 @@ function distributeMasonryColumns(
 }
 
 export function MorphRenderer() {
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const signals = useMorphStore((s) => s.signals);
   const a11yMode = useMorphStore((s) => s.a11yMode);
@@ -77,6 +87,23 @@ export function MorphRenderer() {
   const isFullDashboard = currentSpec.intent === 'full_dashboard';
   const isMobile = signals.device === 'mobile';
   const singleColumn = isMobile || a11yMode;
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowBackToTop(window.scrollY > 300);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const scrollToStep = (idx: number, widgetId: string) => {
+    setActiveStepIndex(idx);
+    const el = document.querySelector(`[data-widget-id="${widgetId}"]`);
+    el?.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
 
   const flowEntries = currentSpec.flow
     .map((id) => getWidgetById(id))
@@ -107,10 +134,10 @@ export function MorphRenderer() {
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <LayoutGroup>
-        <div className="flex-1 p-4 sm:p-6">
+        <div className="flex-1 p-3 sm:p-4">
           {isFullDashboard ? (
             <div>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-[var(--text)]">
                     Full Dashboard
@@ -126,18 +153,18 @@ export function MorphRenderer() {
                 </div>
               </div>
 
-              {/* Dense Masonry Grid: zero empty vertical gaps */}
+              {/* Dense 2-3 Column Masonry Grid */}
               <div
                 className={
                   singleColumn
-                    ? 'mx-auto flex max-w-3xl flex-col gap-4'
+                    ? 'mx-auto flex max-w-3xl flex-col gap-3'
                     : masonryColumnCount === 2
-                      ? 'grid grid-cols-2 items-start gap-4'
-                      : 'grid grid-cols-3 items-start gap-4'
+                      ? 'grid grid-cols-2 items-start gap-3'
+                      : 'grid grid-cols-3 items-start gap-3'
                 }
               >
                 {masonryColumns.map((colEntries, colIdx) => (
-                  <div key={`masonry-col-${colIdx}`} className="flex flex-col gap-4">
+                  <div key={`masonry-col-${colIdx}`} className="flex flex-col gap-3">
                     <AnimatePresence mode="popLayout">
                       {colEntries.map((entry) => {
                         const resolvedSize: WidgetSize = a11yMode
@@ -172,7 +199,7 @@ export function MorphRenderer() {
 
               {secondaryEntries.length > 0 && (
                 <div
-                  className="mt-6 space-y-3 border-t pt-4"
+                  className="mt-5 space-y-2.5 border-t pt-3"
                   style={{ borderColor: 'var(--border)' }}
                 >
                   <div className="flex items-center justify-between">
@@ -187,7 +214,7 @@ export function MorphRenderer() {
                     className={
                       singleColumn
                         ? 'flex flex-col gap-3'
-                        : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4'
+                        : 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'
                     }
                   >
                     <AnimatePresence mode="popLayout">
@@ -214,13 +241,14 @@ export function MorphRenderer() {
             </div>
           ) : isMobile ? (
             /* Mobile Signal: One step at a time with Next / Back controls */
-            <div className="mx-auto flex max-w-md flex-col gap-4">
-              <div className="wm-card flex items-center justify-between px-3 py-2.5">
+            <div className="mx-auto flex max-w-md flex-col gap-3">
+              <div className="wm-card flex items-center justify-between px-3 py-2">
                 <button
                   type="button"
                   onClick={prevStep}
                   disabled={activeStepIndex <= 0}
-                  className="inline-flex items-center gap-1 rounded-[8px] border bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label="Previous workflow step"
+                  className="inline-flex items-center gap-1 rounded-[8px] border bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-40"
                   style={{ borderColor: 'var(--border)' }}
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
@@ -243,6 +271,7 @@ export function MorphRenderer() {
                   type="button"
                   onClick={nextStep}
                   disabled={activeStepIndex >= flowEntries.length - 1}
+                  aria-label="Next workflow step"
                   className="wm-accent-transition inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
                   style={{ backgroundColor: 'var(--accent)' }}
                 >
@@ -310,13 +339,69 @@ export function MorphRenderer() {
               <NextIntentBar />
             </div>
           ) : (
-            /* Desktop & Tablet Morphed Workflow + Secondary Side Rail (or 1-col in A11y Mode) */
-            <div>
+            /* Desktop & Tablet Morphed Workflow with Sticky Step-Progress Bar & Scroll-Snap */
+            <div className="lg:snap-y lg:snap-proximity">
+              {/* Sticky Step-Progress Bar (1 > 2 > 3 > 4) */}
+              <div
+                aria-label="Sticky workflow step progress"
+                className="sticky top-14 z-20 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-3 py-1.5 backdrop-blur-md sm:top-16"
+                style={{
+                  borderColor: 'var(--border)',
+                  backgroundColor: 'color-mix(in srgb, var(--surface) 92%, transparent)',
+                }}
+              >
+                <div className="flex flex-wrap items-center gap-1 overflow-x-auto no-scrollbar">
+                  {flowEntries.map((entry, idx) => {
+                    const active = idx === activeStepIndex;
+                    const label = currentSpec.navigation[idx] ?? `Step ${idx + 1}`;
+                    return (
+                      <div key={entry.id} className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => scrollToStep(idx, entry.id)}
+                          className="wm-accent-transition inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium"
+                          style={
+                            active
+                              ? {
+                                  backgroundColor:
+                                    'color-mix(in srgb, var(--accent) 20%, transparent)',
+                                  color: 'var(--accent)',
+                                }
+                              : { color: 'var(--muted)' }
+                          }
+                        >
+                          <span className="font-mono text-[10px] tabular-nums">
+                            {idx + 1}.
+                          </span>
+                          <span>{label}</span>
+                        </button>
+                        {idx < flowEntries.length - 1 && (
+                          <ChevronRight className="h-3 w-3 text-[var(--muted)]" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden items-center gap-1.5 font-mono text-[10px] text-[var(--muted)] sm:flex">
+                  <Badge tone={currentSpec.urgency === 'high' ? 'rose' : 'neutral'}>
+                    {currentSpec.urgency}
+                  </Badge>
+                  <span>{currentSpec.density}</span>
+                  {currentSpec.hidden.length > 0 && (
+                    <span className="inline-flex items-center gap-1">
+                      <EyeOff className="h-3 w-3" />
+                      {currentSpec.hidden.length}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div
                 className={
                   a11yMode
-                    ? 'mx-auto flex max-w-3xl flex-col gap-6'
-                    : 'grid grid-cols-12 items-start gap-6'
+                    ? 'mx-auto flex max-w-3xl flex-col gap-4'
+                    : 'grid grid-cols-12 items-start gap-4'
                 }
               >
                 {/* Primary Ordered Step-by-Step Workflow */}
@@ -325,30 +410,6 @@ export function MorphRenderer() {
                     a11yMode ? 'w-full space-y-2' : 'col-span-12 space-y-2 xl:col-span-8'
                   }
                 >
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
-                        Guided Workflow
-                      </h2>
-                      <Badge tone="indigo">{currentSpec.intent}</Badge>
-                      <Badge tone={currentSpec.urgency === 'high' ? 'rose' : 'neutral'}>
-                        urgency: {currentSpec.urgency}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
-                      <span>density: {currentSpec.density}</span>
-                      {currentSpec.hidden.length > 0 && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-[6px] border bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--muted)]"
-                          style={{ borderColor: 'var(--border)' }}
-                        >
-                          <EyeOff className="h-3 w-3" />
-                          {currentSpec.hidden.length} hidden
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
                   <AnimatePresence mode="popLayout">
                     {flowEntries.map((entry, idx) => {
                       const isFocused = idx === activeStepIndex;
@@ -370,7 +431,7 @@ export function MorphRenderer() {
                           exit={{ opacity: 0, scale: 0.92, y: -10 }}
                           transition={transition}
                           onClick={() => setActiveStepIndex(idx)}
-                          className="cursor-pointer"
+                          className="cursor-pointer scroll-mt-32 lg:snap-start"
                         >
                           <WidgetShell
                             entry={entry}
@@ -380,9 +441,9 @@ export function MorphRenderer() {
                           />
 
                           {idx < flowEntries.length - 1 && (
-                            <div className="flex items-center justify-center py-2">
+                            <div className="flex items-center justify-center py-1.5">
                               <div
-                                className="wm-accent-transition flex items-center gap-2 rounded-full border bg-[var(--surface)] px-3 py-1 text-[10px] font-medium text-[var(--muted)]"
+                                className="wm-accent-transition flex items-center gap-1.5 rounded-full border bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--muted)]"
                                 style={{
                                   borderColor:
                                     'color-mix(in srgb, var(--accent) 35%, var(--border))',
@@ -408,11 +469,11 @@ export function MorphRenderer() {
                 <aside
                   aria-label="Secondary Supporting Widgets"
                   className={
-                    a11yMode ? 'w-full space-y-3' : 'col-span-12 space-y-3 xl:col-span-4'
+                    a11yMode ? 'w-full space-y-3' : 'col-span-12 space-y-2.5 xl:col-span-4'
                   }
                 >
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                       Supporting Context
                     </h2>
                     <span className="font-mono text-[11px] text-[var(--muted)] tabular-nums">
@@ -422,7 +483,7 @@ export function MorphRenderer() {
 
                   {secondaryEntries.length === 0 ? (
                     <div
-                      className="rounded-[12px] border border-dashed bg-[var(--surface)] p-4 text-xs text-[var(--muted)]"
+                      className="rounded-[12px] border border-dashed bg-[var(--surface)] p-3 text-xs text-[var(--muted)]"
                       style={{ borderColor: 'var(--border)' }}
                     >
                       No secondary widgets active for the current context signals.
@@ -457,6 +518,29 @@ export function MorphRenderer() {
 
               <NextIntentBar />
             </div>
+          )}
+
+          {/* Floating Back to top button */}
+          {showBackToTop && (
+            <button
+              type="button"
+              onClick={() =>
+                window.scrollTo({
+                  top: 0,
+                  behavior: reducedMotion ? 'auto' : 'smooth',
+                })
+              }
+              aria-label="Back to top"
+              title="Back to top"
+              className="fixed bottom-10 right-4 z-30 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-medium text-[var(--text)] shadow-lg backdrop-blur-md transition-colors hover:border-[var(--accent)]"
+              style={{
+                borderColor: 'var(--border-strong)',
+                backgroundColor: 'color-mix(in srgb, var(--surface) 92%, transparent)',
+              }}
+            >
+              <ArrowUp className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+              <span>Top</span>
+            </button>
           )}
         </div>
       </LayoutGroup>

@@ -15,16 +15,16 @@ const TOUR_STEPS: TourStep[] = [
       'Describe what you need in plain English (e.g. "Investigate failed transactions") or press Ctrl+K to open the full fuzzy command palette.',
   },
   {
-    selector: '[data-tour="signals-toggle"]',
-    title: '2. 7 Real-Time Context Signals',
+    selector: '[data-tour="panels-menu"]',
+    title: '2. Context Signals & Inspector Drawer',
     description:
-      'Inspect and adjust Task, Device, Screen Space, History, Urgency, Workflow Stage, and Accessibility. Changing any signal morphs the layout live.',
+      'Open Panels (or press S, W, L, D) to inspect the 7 Context Signals, "Why this layout?", Adaptation Log, and raw JSON.',
   },
   {
-    selector: '[data-tour="why-button"]',
-    title: '3. Explainable "Why this layout?"',
+    selector: '[data-tour="panels-menu"]',
+    title: '3. Before/After, Share & Focus Mode',
     description:
-      'Open this panel anytime to see the inferred intent, confidence score, reasoning, and exact per-widget score breakdown.',
+      'Use the Panels menu to compare Static vs Morphed layouts side by side, copy a shareable URL, or enter Focus Mode (F).',
   },
   {
     selector: '[data-tour="feedback-controls"]',

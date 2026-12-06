@@ -6,13 +6,18 @@ interface ShortcutsModalProps {
 }
 
 const SHORTCUT_LIST = [
-  { keys: 'Ctrl + K', description: 'Open full Command Palette (intents, signals, actions)' },
+  { keys: 'Ctrl + K', description: 'Open Command Palette (intents, signals, actions)' },
+  { keys: 'S', description: 'Toggle Right Drawer → Context Signals tab' },
+  { keys: 'W', description: 'Toggle Right Drawer → Why this layout tab' },
+  { keys: 'L', description: 'Toggle Right Drawer → Adaptation Log tab' },
+  { keys: 'D', description: 'Toggle Right Drawer → Developer JSON tab' },
+  { keys: 'I', description: 'Toggle Right Drawer → Incident & Device Lab tab' },
+  { keys: 'F', description: 'Toggle Focus Mode (clean recording layout)' },
   { keys: 'Ctrl + Z', description: 'Undo morph to previous layout in timeline' },
   { keys: 'Ctrl + Shift + Z', description: 'Redo morph forward in timeline' },
-  { keys: '↑ / ↓', description: 'Move between workflow steps in left sidebar' },
-  { keys: 'Home / End', description: 'Jump to first or last workflow step in sidebar' },
+  { keys: '↑ / ↓ / Home / End', description: 'Navigate workflow steps in left sidebar' },
   { keys: '?', description: 'Toggle this keyboard shortcuts overlay' },
-  { keys: 'Esc', description: 'Close active palette, tour, or modal' },
+  { keys: 'Esc', description: 'Close active drawer, palette, or modal' },
 ];
 
 export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
@@ -56,11 +61,11 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           </button>
         </div>
 
-        <ul className="space-y-2">
+        <ul className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
           {SHORTCUT_LIST.map((item) => (
             <li
               key={item.keys}
-              className="flex items-center justify-between gap-3 rounded-[8px] border px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-3 rounded-[8px] border px-3 py-1.5 text-xs"
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
             >
               <span className="text-[var(--text)]">{item.description}</span>

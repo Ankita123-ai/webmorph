@@ -77,7 +77,7 @@ export function MorphSidebar() {
     return (
       <aside
         aria-label="Dashboard Sections"
-        className="w-full shrink-0 border-b bg-[var(--bg)] p-3 lg:w-60 lg:border-b-0 lg:border-r"
+        className="w-full shrink-0 border-b bg-[var(--bg)] p-3 lg:sticky lg:top-16 lg:h-[calc(100vh-92px)] lg:w-56 lg:overflow-y-auto lg:border-b-0 lg:border-r"
         style={{ borderColor: 'var(--border)' }}
       >
         <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
@@ -129,7 +129,7 @@ export function MorphSidebar() {
   return (
     <aside
       aria-label="Workflow Navigation"
-      className="w-full shrink-0 border-b bg-[var(--bg)] p-4 lg:w-64 lg:border-b-0 lg:border-r"
+      className="w-full shrink-0 border-b bg-[var(--bg)] p-3 lg:sticky lg:top-16 lg:h-[calc(100vh-92px)] lg:w-60 lg:overflow-y-auto lg:border-b-0 lg:border-r"
       style={{ borderColor: 'var(--border)' }}
     >
       <div className="mb-3 flex items-center justify-between">

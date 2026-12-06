@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { FAILED_TRANSACTIONS } from '../../data/mockPaymentsData';
+import { useInteractionStore } from '../../store/interactionStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
 
 export function FailedTransactionsWidget({ size }: WidgetProps) {
   const [onlyRetryable, setOnlyRetryable] = useState(false);
+  const recordWidgetClick = useInteractionStore((s) => s.recordWidgetClick);
+  const recordFilterUse = useInteractionStore((s) => s.recordFilterUse);
 
   const rows = onlyRetryable
     ? FAILED_TRANSACTIONS.filter((tx) => tx.retryable)
@@ -43,7 +46,11 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
         {size === 'expanded' && (
           <button
             type="button"
-            onClick={() => setOnlyRetryable((prev) => !prev)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOnlyRetryable((prev) => !prev);
+              recordFilterUse('failed-transactions');
+            }}
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
               onlyRetryable
                 ? 'border-[#6366F1]/40 bg-[#6366F1]/15 text-[#A5B4FC]'
@@ -69,7 +76,14 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
           </thead>
           <tbody className="divide-y divide-white/[0.04]">
             {visibleRows.map((tx) => (
-              <tr key={tx.id} className="hover:bg-white/[0.02]">
+              <tr
+                key={tx.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  recordWidgetClick('failed-transactions');
+                }}
+                className="cursor-pointer hover:bg-white/[0.04]"
+              >
                 <td className="py-1.5 pr-2">
                   <div className="font-medium text-zinc-200">{tx.merchant}</div>
                   <div className="font-mono text-[10px] text-zinc-500">

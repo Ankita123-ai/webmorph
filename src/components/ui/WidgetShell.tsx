@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { EyeOff, Maximize2, Minimize2, MinusCircle, Pin, Square } from 'lucide-react';
 import { useFeedbackStore } from '../../store/feedbackStore';
+import { useInteractionStore } from '../../store/interactionStore';
 import { useMorphStore } from '../../store/morphStore';
 import type { WidgetRegistryEntry, WidgetSize } from '../../types/widget';
 
@@ -39,6 +41,30 @@ export function WidgetShell({
   const pinWidget = useFeedbackStore((s) => s.pinWidget);
   const hideWidget = useFeedbackStore((s) => s.hideWidget);
   const markNotUseful = useFeedbackStore((s) => s.markNotUseful);
+  const addDwell = useInteractionStore((s) => s.addDwell);
+  const recordWidgetClick = useInteractionStore((s) => s.recordWidgetClick);
+
+  const dwellTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (dwellTimerRef.current) clearInterval(dwellTimerRef.current);
+    };
+  }, []);
+
+  const handleMouseEnter = () => {
+    if (dwellTimerRef.current) clearInterval(dwellTimerRef.current);
+    dwellTimerRef.current = setInterval(() => {
+      addDwell(entry.id, 2000);
+    }, 2000);
+  };
+
+  const handleMouseLeave = () => {
+    if (dwellTimerRef.current) {
+      clearInterval(dwellTimerRef.current);
+      dwellTimerRef.current = null;
+    }
+  };
 
   const handlePin = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -68,7 +94,9 @@ export function WidgetShell({
     <article
       data-widget-id={entry.id}
       data-widget-size={size}
-      className={`wm-card group flex min-w-0 flex-col justify-between overflow-hidden p-4 ${className}`}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className={`wm-card group flex min-w-0 flex-col justify-between overflow-hidden p-3 ${className}`}
       style={
         highlighted
           ? {
@@ -83,7 +111,7 @@ export function WidgetShell({
             : undefined
       }
     >
-      <header className="mb-3 flex items-start justify-between gap-2">
+      <header className="mb-2 flex items-start justify-between gap-2">
         <div className="min-w-0">
           {stepBadge && (
             <div
@@ -213,12 +241,15 @@ export function WidgetShell({
         </div>
       </header>
 
-      <div className="flex-1 tabular-nums">
+      <div
+        className="flex-1 tabular-nums"
+        onClick={() => recordWidgetClick(entry.id)}
+      >
         <WidgetComponent size={size} />
       </div>
 
       <footer
-        className="mt-3 flex items-center justify-between gap-2 border-t pt-2"
+        className="mt-2 flex items-center justify-between gap-2 border-t pt-1.5"
         style={{ borderColor: 'var(--border)' }}
       >
         <div className="flex flex-wrap items-center gap-1">
