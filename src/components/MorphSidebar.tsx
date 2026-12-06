@@ -168,6 +168,7 @@ export function MorphSidebar() {
               ref={(el) => {
                 stepButtonRefs.current[idx] = el;
               }}
+              data-workflow-step={idx}
               type="button"
               aria-current={isCurrent ? 'step' : undefined}
               onClick={() => handleSelectStep(idx, widgetId)}

@@ -27,6 +27,7 @@ import type {
   UserRole,
 } from '../engine/types';
 import { getWidgetById } from '../registry/widgetRegistry';
+import { useContextExtensionStore } from '../store/contextExtensionStore';
 import { useExplainabilityStore } from '../store/explainabilityStore';
 import { useFeedbackStore } from '../store/feedbackStore';
 import { useInteractionStore } from '../store/interactionStore';
@@ -125,6 +126,10 @@ export function RightDrawer({
   const resetLearning = useFeedbackStore((s) => s.resetLearning);
 
   const lastDiff = useExplainabilityStore((s) => s.lastDiff);
+  const compoundBlend = useContextExtensionStore((s) => s.compoundBlend);
+  const autoDetected = useContextExtensionStore((s) => s.autoDetected);
+  const a11yOverrides = useContextExtensionStore((s) => s.overrides);
+  const setA11yOverride = useContextExtensionStore((s) => s.setOverride);
 
   const incidentActive = useSimulationStore((s) => s.incidentActive);
   const incidentProgress = useSimulationStore((s) => s.incidentProgress);
@@ -401,11 +406,24 @@ export function RightDrawer({
                   </div>
                 </div>
 
-                {/* 7. Accessibility */}
-                <div className="wm-card space-y-1.5 p-3">
-                  <span className="text-[11px] font-semibold text-[var(--text)]">
-                    7. Accessibility
-                  </span>
+                {/* 7. Accessibility & Auto-Detected Environment Signals */}
+                <div className="wm-card space-y-2 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[var(--text)]">
+                      7. Accessibility
+                    </span>
+                    <Badge
+                      tone={
+                        autoDetected.reducedMotion ||
+                        autoDetected.highContrast ||
+                        autoDetected.coarsePointer
+                          ? 'emerald'
+                          : 'neutral'
+                      }
+                    >
+                      Auto-detected
+                    </Badge>
+                  </div>
                   <select
                     aria-label="Panel accessibility signal"
                     value={signals.accessibility}
@@ -421,6 +439,80 @@ export function RightDrawer({
                     <option value="low-vision">low-vision</option>
                     <option value="reduced-motion">reduced-motion</option>
                   </select>
+
+                  <div className="space-y-1 pt-1 text-[10px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[var(--muted)]">
+                        prefers-reduced-motion:{' '}
+                        <span className="font-mono text-[var(--text)]">
+                          {autoDetected.reducedMotion ? 'reduce' : 'no-preference'}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setA11yOverride(
+                            'reducedMotion',
+                            (a11yOverrides.reducedMotion ?? autoDetected.reducedMotion)
+                              ? false
+                              : true,
+                          )
+                        }
+                        className="rounded border px-1.5 py-0.5 font-mono text-[9px] text-[var(--text)]"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        {a11yOverrides.reducedMotion === null ? 'Auto' : 'Override'}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[var(--muted)]">
+                        prefers-contrast:{' '}
+                        <span className="font-mono text-[var(--text)]">
+                          {autoDetected.highContrast ? 'more' : 'normal'}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setA11yOverride(
+                            'highContrast',
+                            (a11yOverrides.highContrast ?? autoDetected.highContrast)
+                              ? false
+                              : true,
+                          )
+                        }
+                        className="rounded border px-1.5 py-0.5 font-mono text-[9px] text-[var(--text)]"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        {a11yOverrides.highContrast === null ? 'Auto' : 'Override'}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[var(--muted)]">
+                        pointer: coarse (44px):{' '}
+                        <span className="font-mono text-[var(--text)]">
+                          {autoDetected.coarsePointer ? 'touch' : 'fine'}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setA11yOverride(
+                            'coarsePointer',
+                            (a11yOverrides.coarsePointer ?? autoDetected.coarsePointer)
+                              ? false
+                              : true,
+                          )
+                        }
+                        className="rounded border px-1.5 py-0.5 font-mono text-[9px] text-[var(--text)]"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        {a11yOverrides.coarsePointer === null ? 'Auto' : 'Override'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -440,6 +532,26 @@ export function RightDrawer({
                   <div className="text-sm font-semibold text-[var(--text)]">
                     {currentSpec.label}
                   </div>
+                  {compoundBlend && (
+                    <div
+                      className="rounded-[8px] border p-2 text-[11px]"
+                      style={{
+                        borderColor:
+                          'color-mix(in srgb, var(--accent) 45%, var(--border))',
+                        backgroundColor:
+                          'color-mix(in srgb, var(--accent) 10%, transparent)',
+                      }}
+                    >
+                      <span className="font-semibold text-[var(--text)]">
+                        Compound Intent Blend:
+                      </span>{' '}
+                      <span className="text-[var(--muted)]">
+                        Merged <strong className="text-[var(--text)]">{compoundBlend.primaryLabel}</strong> +{' '}
+                        <strong className="text-[var(--text)]">{compoundBlend.secondaryLabel}</strong>{' '}
+                        with deduplicated steps because both scored closely.
+                      </span>
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <div className="flex justify-between text-[11px] text-[var(--muted)]">
                       <span>Confidence</span>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, X, Zap } from 'lucide-react';
+import { Check, Filter, X, Zap } from 'lucide-react';
+import type { ExtractedEntities } from '../engine/entityExtractor';
+import { useContextExtensionStore } from '../store/contextExtensionStore';
 import { useFeedbackStore } from '../store/feedbackStore';
 import { useMorphStore } from '../store/morphStore';
 
@@ -27,6 +29,13 @@ export function SubHeaderBar() {
   const recomputeWithFeedback = useMorphStore((s) => s.recomputeWithFeedback);
   const addToast = useMorphStore((s) => s.addToast);
   const recordIntentAccuracy = useFeedbackStore((s) => s.recordIntentAccuracy);
+  const extractedFilters = useContextExtensionStore((s) => s.extractedFilters);
+  const removeFilter = useContextExtensionStore((s) => s.removeFilter);
+  const clearFilters = useContextExtensionStore((s) => s.clearFilters);
+
+  const filterEntries = (
+    Object.entries(extractedFilters) as [keyof ExtractedEntities, string | undefined][]
+  ).filter((pair): pair is [keyof ExtractedEntities, string] => Boolean(pair[1]));
 
   const isMorphed = currentSpec.intent !== 'full_dashboard';
   const activeTimelineId = timeline[timelineIndex]?.id ?? null;
@@ -91,6 +100,50 @@ export function SubHeaderBar() {
           </button>
         ))}
       </div>
+
+      {/* Extracted Entity Filters (removable chips) */}
+      {filterEntries.length > 0 && (
+        <div
+          className="border-t bg-[var(--surface)]/40"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-1.5 px-3 py-1 sm:px-5">
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              <Filter className="h-3 w-3" style={{ color: 'var(--accent)' }} />
+              Active Filters:
+            </span>
+            {filterEntries.map(([key, value]) => (
+              <span
+                key={key}
+                className="inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 font-mono text-[10px] text-[var(--text)]"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--accent) 45%, var(--border))',
+                  backgroundColor: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+                }}
+              >
+                <span className="text-[var(--muted)]">{key}:</span>
+                <span>{value}</span>
+                <button
+                  type="button"
+                  onClick={() => removeFilter(key)}
+                  aria-label={`Remove ${key} filter`}
+                  title={`Remove ${key}: ${value}`}
+                  className="ml-0.5 rounded hover:text-rose-400"
+                >
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-[10px] text-[var(--muted)] hover:text-[var(--text)]"
+            >
+              Clear all
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Slim contextual controls bar: ONLY appears when an intent is active */}
       {isMorphed && (

@@ -34,6 +34,10 @@ import {
 import { getClickComparison } from '../engine/intentMetadata';
 import type { UserRole } from '../engine/types';
 import { useExplainabilityStore } from '../store/explainabilityStore';
+import {
+  useContextExtensionStore,
+  type SpeechLocale,
+} from '../store/contextExtensionStore';
 import { useFeedbackStore } from '../store/feedbackStore';
 import { buildShareUrl, useMorphStore } from '../store/morphStore';
 import type { RightDrawerTab } from './RightDrawer';
@@ -130,6 +134,8 @@ export function TopCommandBar({
   const resetLearning = useFeedbackStore((s) => s.resetLearning);
   const layoutLocked = useExplainabilityStore((s) => s.layoutLocked);
   const toggleLayoutLock = useExplainabilityStore((s) => s.toggleLayoutLock);
+  const speechLocale = useContextExtensionStore((s) => s.speechLocale);
+  const setSpeechLocale = useContextExtensionStore((s) => s.setSpeechLocale);
 
   const isMorphed = currentSpec.intent !== 'full_dashboard';
   const comparison = getClickComparison(currentSpec.intent);
@@ -231,7 +237,7 @@ export function TopCommandBar({
     }
     try {
       const recognition = new RecognitionCtor();
-      recognition.lang = 'en-US';
+      recognition.lang = speechLocale;
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
       recognition.onresult = (event) => {
@@ -323,10 +329,23 @@ export function TopCommandBar({
               onChange={(e) => setCommandInputDraft(e.target.value)}
               aria-label="Describe operational intent"
               placeholder="Morph layout (e.g. 'failed transactions')..."
-              className="w-full rounded-[8px] border bg-[var(--surface)] py-1.5 pl-8 pr-24 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none sm:pr-32"
+              className="w-full rounded-[8px] border bg-[var(--surface)] py-1.5 pl-8 pr-36 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none sm:pr-44"
               style={{ borderColor: 'var(--border)' }}
             />
             <div className="absolute right-1 flex items-center gap-1">
+              <select
+                aria-label="Speech recognition language"
+                title="Voice language (en-IN, hi-IN, kn-IN)"
+                value={speechLocale}
+                onChange={(e) => setSpeechLocale(e.target.value as SpeechLocale)}
+                className="h-6 rounded-[6px] border bg-[var(--bg)] px-1 font-mono text-[10px] text-[var(--muted)] focus:outline-none"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <option value="en-IN">en-IN</option>
+                <option value="hi-IN">hi-IN</option>
+                <option value="kn-IN">kn-IN</option>
+              </select>
+
               <button
                 type="button"
                 onClick={handleVoiceInput}

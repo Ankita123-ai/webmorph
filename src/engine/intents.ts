@@ -69,6 +69,13 @@ export const INTENT_DEFINITIONS: IntentDefinition[] = [
       'outage',
       'gateway error',
       'debug',
+      // Hindi & Kannada
+      'विफल लेनदेन',
+      'असफल भुगतान',
+      'त्रुटि',
+      'ವಿಫಲ ವಹಿವಾಟು',
+      'ಪಾವತಿ ವಿಫಲ',
+      'ದೋಷ',
     ],
     baseSpec: {
       urgency: 'high',
@@ -120,6 +127,12 @@ export const INTENT_DEFINITIONS: IntentDefinition[] = [
       'auth rate',
       'merchants',
       'payment mix',
+      // Hindi & Kannada
+      'राजस्व',
+      'आय',
+      'व्यापार',
+      'ಆದಾಯ',
+      'ವ್ಯಾಪಾರ',
     ],
     baseSpec: {
       urgency: 'low',
@@ -172,6 +185,13 @@ export const INTENT_DEFINITIONS: IntentDefinition[] = [
       'disputes',
       'bin mismatch',
       'block',
+      // Hindi & Kannada
+      'धोखाधड़ी',
+      'जालसाजी',
+      'संदिग्ध',
+      'ವಂಚನೆ',
+      'ಮೋಸ',
+      'ಅಪಾಯ',
     ],
     baseSpec: {
       urgency: 'high',
@@ -220,6 +240,12 @@ export const INTENT_DEFINITIONS: IntentDefinition[] = [
       'sla refund',
       'auto-eligible',
       'customer credit',
+      // Hindi & Kannada
+      'रिफंड',
+      'धनवापसी',
+      'वापसी',
+      'ಮರುಪಾವತಿ',
+      'ರಿಫಂಡ್',
     ],
     baseSpec: {
       urgency: 'medium',
@@ -273,6 +299,13 @@ export const INTENT_DEFINITIONS: IntentDefinition[] = [
       'float',
       'fx',
       'currency',
+      // Hindi & Kannada
+      'निपटान',
+      'भुगतान बैच',
+      'तरलता',
+      'ಇತ್ಯರ್ಥ',
+      'ಪಾವತಿ ಬ್ಯಾಚ್',
+      'ದ್ರವ್ಯತೆ',
     ],
     baseSpec: {
       urgency: 'medium',
@@ -322,6 +355,13 @@ export const INTENT_DEFINITIONS: IntentDefinition[] = [
       'kpi',
       'board',
       'snapshot',
+      // Hindi & Kannada
+      'कार्यकारी सारांश',
+      'सारांश',
+      'रिपोर्ट',
+      'ಕಾರ್ಯನಿರ್ವಾಹಕ ಸಾರಾಂಶ',
+      'ಸಾರಾಂಶ',
+      'ವರದಿ',
     ],
     baseSpec: {
       urgency: 'low',

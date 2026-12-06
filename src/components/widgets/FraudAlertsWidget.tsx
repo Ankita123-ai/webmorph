@@ -1,16 +1,32 @@
 import { ShieldAlert } from 'lucide-react';
 import { FRAUD_ALERTS } from '../../data/mockPaymentsData';
+import { useContextExtensionStore } from '../../store/contextExtensionStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
 
 export function FraudAlertsWidget({ size }: WidgetProps) {
+  const filters = useContextExtensionStore((s) => s.extractedFilters);
+
+  const filteredAlerts = FRAUD_ALERTS.filter((alert) => {
+    if (
+      filters.merchant &&
+      !alert.merchant.toLowerCase().includes(filters.merchant.toLowerCase())
+    ) {
+      return false;
+    }
+    if (filters.severity === 'high-risk' && alert.riskScore < 85) {
+      return false;
+    }
+    return true;
+  });
+
   const rows =
     size === 'compact'
-      ? FRAUD_ALERTS.slice(0, 2)
+      ? filteredAlerts.slice(0, 2)
       : size === 'standard'
-        ? FRAUD_ALERTS.slice(0, 4)
-        : FRAUD_ALERTS;
+        ? filteredAlerts.slice(0, 4)
+        : filteredAlerts;
 
   return (
     <div className="flex flex-col gap-2.5">

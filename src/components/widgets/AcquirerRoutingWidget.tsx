@@ -1,12 +1,19 @@
 import { ACQUIRER_ROUTES } from '../../data/mockPaymentsData';
+import { useContextExtensionStore } from '../../store/contextExtensionStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
 import { ProgressBar } from '../ui/ProgressBar';
 
 export function AcquirerRoutingWidget({ size }: WidgetProps) {
-  const rows =
-    size === 'compact' ? ACQUIRER_ROUTES.slice(0, 2) : ACQUIRER_ROUTES;
+  const gatewayFilter = useContextExtensionStore((s) => s.extractedFilters.gateway);
+  const filtered = gatewayFilter
+    ? ACQUIRER_ROUTES.filter((r) =>
+        r.acquirer.toLowerCase().includes(gatewayFilter.toLowerCase()),
+      )
+    : ACQUIRER_ROUTES;
+
+  const rows = size === 'compact' ? filtered.slice(0, 2) : filtered;
 
   return (
     <div className="flex flex-col gap-2.5">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Monitor } from 'lucide-react';
 import { AnalyzingBanner } from './components/AnalyzingBanner';
 import { BeforeAfterCompare } from './components/BeforeAfterCompare';
@@ -18,6 +18,7 @@ import { SubHeaderBar } from './components/SubHeaderBar';
 import { ToastContainer } from './components/ToastContainer';
 import { TopCommandBar } from './components/TopCommandBar';
 import { getIntentAccent } from './engine/intentMetadata';
+import { useContextExtensionStore } from './store/contextExtensionStore';
 import { useMorphStore } from './store/morphStore';
 import { useSimulationStore } from './store/simulationStore';
 
@@ -48,7 +49,8 @@ export function App() {
   const [demoActive, setDemoActive] = useState(false);
   const [tourOpen, setTourOpen] = useState<boolean>(() => shouldShowTourOnMount());
 
-  const currentIntent = useMorphStore((s) => s.currentSpec.intent);
+  const currentSpec = useMorphStore((s) => s.currentSpec);
+  const currentIntent = currentSpec.intent;
   const compareMode = useMorphStore((s) => s.compareMode);
   const a11yMode = useMorphStore((s) => s.a11yMode);
   const theme = useMorphStore((s) => s.theme);
@@ -57,6 +59,12 @@ export function App() {
 
   const deviceFrame = useSimulationStore((s) => s.deviceFrame);
   const setDeviceFrame = useSimulationStore((s) => s.setDeviceFrame);
+
+  const autoDetected = useContextExtensionStore((s) => s.autoDetected);
+  const a11yOverrides = useContextExtensionStore((s) => s.overrides);
+  const updateAutoDetected = useContextExtensionStore((s) => s.updateAutoDetected);
+
+  const hasMountedRef = useRef(false);
 
   const openOrToggleDrawerTab = (tab: RightDrawerTab) => {
     if (drawerOpen && drawerTab === tab) {
@@ -78,17 +86,53 @@ export function App() {
   }, [updateScreenWidth, deviceFrame]);
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: light)');
-    const onChange = (e: MediaQueryListEvent) => {
-      syncSystemTheme(e.matches ? 'light' : 'dark');
+    const colorMedia = window.matchMedia('(prefers-color-scheme: light)');
+    const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const contrastMedia = window.matchMedia('(prefers-contrast: more)');
+    const pointerMedia = window.matchMedia('(pointer: coarse)');
+
+    const syncAllMedia = () => {
+      const isLight = colorMedia.matches;
+      syncSystemTheme(isLight ? 'light' : 'dark');
+      updateAutoDetected({
+        colorScheme: isLight ? 'light' : 'dark',
+        reducedMotion: motionMedia.matches,
+        highContrast: contrastMedia.matches,
+        coarsePointer: pointerMedia.matches,
+      });
     };
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, [syncSystemTheme]);
+
+    syncAllMedia();
+
+    colorMedia.addEventListener('change', syncAllMedia);
+    motionMedia.addEventListener('change', syncAllMedia);
+    contrastMedia.addEventListener('change', syncAllMedia);
+    pointerMedia.addEventListener('change', syncAllMedia);
+
+    return () => {
+      colorMedia.removeEventListener('change', syncAllMedia);
+      motionMedia.removeEventListener('change', syncAllMedia);
+      contrastMedia.removeEventListener('change', syncAllMedia);
+      pointerMedia.removeEventListener('change', syncAllMedia);
+    };
+  }, [syncSystemTheme, updateAutoDetected]);
+
+  const effectiveHighContrast =
+    a11yOverrides.highContrast ?? autoDetected.highContrast;
+  const effectiveTouch =
+    a11yOverrides.coarsePointer ?? autoDetected.coarsePointer;
 
   useEffect(() => {
     document.documentElement.classList.toggle('wm-a11y', a11yMode);
   }, [a11yMode]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('wm-high-contrast', effectiveHighContrast);
+  }, [effectiveHighContrast]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('wm-touch', effectiveTouch);
+  }, [effectiveTouch]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -98,6 +142,20 @@ export function App() {
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', getIntentAccent(currentIntent));
   }, [currentIntent]);
+
+  // Screen reader & keyboard UX: move focus to first workflow step after user morph
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    if (demoActive || currentIntent === 'full_dashboard') return;
+    const id = setTimeout(() => {
+      const firstStep = document.querySelector<HTMLElement>('[data-workflow-step="0"]');
+      firstStep?.focus({ preventScroll: true });
+    }, 60);
+    return () => clearTimeout(id);
+  }, [currentIntent, demoActive]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -175,6 +233,11 @@ export function App() {
     setTourOpen(false);
   };
 
+  const srAnnouncement =
+    currentSpec.intent === 'full_dashboard'
+      ? `Layout changed to Full Dashboard: all ${currentSpec.flow.length} widgets visible.`
+      : `Layout changed to ${currentSpec.label}: ${currentSpec.flow.length} steps, ${currentSpec.hidden.length} widgets hidden.`;
+
   const isFramed = deviceFrame !== 'desktop';
   const frameWidthClass =
     deviceFrame === 'phone'
@@ -189,6 +252,19 @@ export function App() {
         a11yMode ? 'wm-a11y-root bg-black text-white' : ''
       }`}
     >
+      {/* Skip-to-content link for keyboard & screen reader users */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[8px] focus:bg-[var(--accent)] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
+
+      {/* Screen reader morph announcement region */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {srAnnouncement}
+      </div>
+
       <TopCommandBar
         onOpenPalette={() => setPaletteOpen(true)}
         onReplayTour={() => setTourOpen(true)}
@@ -247,7 +323,7 @@ export function App() {
 
         <div className="flex flex-1 flex-col lg:flex-row">
           {!compareMode && !focusMode && !isFramed && <MorphSidebar />}
-          <main className="min-w-0 flex-1">
+          <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
             {compareMode ? <BeforeAfterCompare /> : <MorphRenderer />}
           </main>
         </div>
