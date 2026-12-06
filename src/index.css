@@ -26,6 +26,39 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Visible keyboard focus outlines across all interactive controls */
+:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+/* Accessibility Mode: large text, high contrast, crisp focus rings */
+html.wm-a11y {
+  font-size: 18px;
+}
+
+html.wm-a11y body {
+  background-color: #000000;
+  color: #ffffff;
+}
+
+html.wm-a11y :focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.wm-a11y-root article,
+.wm-a11y-root aside,
+.wm-a11y-root section {
+  border-color: rgba(255, 255, 255, 0.32) !important;
+}
+
+.wm-a11y-root .text-zinc-400,
+.wm-a11y-root .text-zinc-500,
+.wm-a11y-root .text-zinc-600 {
+  color: #e4e4e7 !important;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

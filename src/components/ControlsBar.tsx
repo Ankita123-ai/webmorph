@@ -1,8 +1,10 @@
 import {
   Braces,
+  Columns2,
   HelpCircle,
   History,
   RotateCcw,
+  SlidersHorizontal,
   ThumbsDown,
   ThumbsUp,
   Zap,
@@ -12,6 +14,8 @@ import { useMorphStore } from '../store/morphStore';
 import { Badge } from './ui/Badge';
 
 interface ControlsBarProps {
+  signalsOpen: boolean;
+  onToggleSignals: () => void;
   whyOpen: boolean;
   onToggleWhy: () => void;
   logOpen: boolean;
@@ -21,6 +25,8 @@ interface ControlsBarProps {
 }
 
 export function ControlsBar({
+  signalsOpen,
+  onToggleSignals,
   whyOpen,
   onToggleWhy,
   logOpen,
@@ -30,8 +36,10 @@ export function ControlsBar({
 }: ControlsBarProps) {
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const actionFeedback = useMorphStore((s) => s.actionFeedback);
+  const compareMode = useMorphStore((s) => s.compareMode);
   const triggerControl = useMorphStore((s) => s.triggerControl);
   const recomputeWithFeedback = useMorphStore((s) => s.recomputeWithFeedback);
+  const toggleCompareMode = useMorphStore((s) => s.toggleCompareMode);
 
   const layoutVote = useFeedbackStore((s) => s.layoutVotes[currentSpec.intent]);
   const adaptationLogCount = useFeedbackStore((s) => s.adaptationLog.length);
@@ -80,6 +88,34 @@ export function ControlsBar({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onToggleSignals}
+          aria-expanded={signalsOpen}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            signalsOpen
+              ? 'border-[#6366F1]/50 bg-[#6366F1]/15 text-[#A5B4FC]'
+              : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
+          }`}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          Context Signals (7)
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleCompareMode}
+          aria-pressed={compareMode}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            compareMode
+              ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#6EE7B7]'
+              : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
+          }`}
+        >
+          <Columns2 className="h-3.5 w-3.5" />
+          Before / After
+        </button>
+
         {/* Whole-layout feedback (Thumbs Up / Thumbs Down) */}
         <div
           className="flex items-center rounded-md border border-white/[0.08] bg-[#111114] p-0.5"

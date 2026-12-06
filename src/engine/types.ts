@@ -4,6 +4,8 @@ export type LayoutDensity = 'compact' | 'focused' | 'expanded';
 
 export type DeviceType = 'desktop' | 'tablet' | 'mobile';
 
+export type ScreenSpaceTier = 'constrained' | 'medium' | 'wide';
+
 export type AccessibilityMode = 'none' | 'low-vision' | 'reduced-motion';
 
 export type UserRole = 'ops-engineer' | 'executive' | 'support-agent';
@@ -13,6 +15,8 @@ export interface ContextSignals {
   urgency: UrgencyLevel;
   accessibility: AccessibilityMode;
   role: UserRole;
+  screenWidth: number;
+  screenSpace: ScreenSpaceTier;
 }
 
 export interface WidgetScoreBreakdown {
@@ -44,6 +48,7 @@ export interface LayoutSpec {
 const URGENCY_VALUES: readonly UrgencyLevel[] = ['low', 'medium', 'high'];
 const DENSITY_VALUES: readonly LayoutDensity[] = ['compact', 'focused', 'expanded'];
 const DEVICE_VALUES: readonly DeviceType[] = ['desktop', 'tablet', 'mobile'];
+const SCREEN_SPACE_VALUES: readonly ScreenSpaceTier[] = ['constrained', 'medium', 'wide'];
 const ACCESSIBILITY_VALUES: readonly AccessibilityMode[] = [
   'none',
   'low-vision',
@@ -54,6 +59,12 @@ const ROLE_VALUES: readonly UserRole[] = [
   'executive',
   'support-agent',
 ];
+
+export function classifyScreenSpace(width: number): ScreenSpaceTier {
+  if (width < 768) return 'constrained';
+  if (width < 1280) return 'medium';
+  return 'wide';
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -75,6 +86,13 @@ export function isDeviceType(value: unknown): value is DeviceType {
   return typeof value === 'string' && DEVICE_VALUES.includes(value as DeviceType);
 }
 
+export function isScreenSpaceTier(value: unknown): value is ScreenSpaceTier {
+  return (
+    typeof value === 'string' &&
+    SCREEN_SPACE_VALUES.includes(value as ScreenSpaceTier)
+  );
+}
+
 export function isAccessibilityMode(value: unknown): value is AccessibilityMode {
   return (
     typeof value === 'string' &&
@@ -92,7 +110,10 @@ export function isContextSignals(value: unknown): value is ContextSignals {
     isDeviceType(value.device) &&
     isUrgencyLevel(value.urgency) &&
     isAccessibilityMode(value.accessibility) &&
-    isUserRole(value.role)
+    isUserRole(value.role) &&
+    typeof value.screenWidth === 'number' &&
+    Number.isFinite(value.screenWidth) &&
+    isScreenSpaceTier(value.screenSpace)
   );
 }
 

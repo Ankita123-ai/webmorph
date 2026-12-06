@@ -142,6 +142,18 @@ function applyContextSignals(
     next.reasons.push('Tablet device: adjusted density from expanded to focused');
   }
 
+  if (signals.screenSpace === 'constrained' && signals.device !== 'mobile') {
+    next.density = 'compact';
+    next.reasons.push(
+      `Screen space (${signals.screenWidth}px): constrained width switched density to compact`,
+    );
+  } else if (signals.screenSpace === 'medium' && next.density === 'expanded') {
+    next.density = 'focused';
+    next.reasons.push(
+      `Screen space (${signals.screenWidth}px): medium width tightened density to focused`,
+    );
+  }
+
   if (signals.accessibility === 'low-vision') {
     next.density = 'expanded';
     const maxFlow = signals.device === 'mobile' ? 1 : 2;

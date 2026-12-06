@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Command, Layers, RotateCcw, Sparkles } from 'lucide-react';
+import { Accessibility, Command, Layers, RotateCcw, Sparkles } from 'lucide-react';
 import type {
   AccessibilityMode,
   DeviceType,
@@ -24,9 +24,11 @@ export function TopCommandBar() {
 
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const signals = useMorphStore((s) => s.signals);
+  const a11yMode = useMorphStore((s) => s.a11yMode);
   const submitIntent = useMorphStore((s) => s.submitIntent);
   const setSignals = useMorphStore((s) => s.setSignals);
   const resetSpec = useMorphStore((s) => s.resetSpec);
+  const toggleA11yMode = useMorphStore((s) => s.toggleA11yMode);
 
   const isMorphed = currentSpec.intent !== 'full_dashboard';
 
@@ -67,7 +69,7 @@ export function TopCommandBar() {
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1680px] flex-col gap-2 px-4 py-2.5 sm:px-6">
-        {/* Primary Row: Brand + Command Input + Full Dashboard Reset */}
+        {/* Primary Row */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#6366F1]/40 bg-[#6366F1]/15 text-[#A5B4FC]">
@@ -94,7 +96,7 @@ export function TopCommandBar() {
           </div>
 
           {/* Inline + Ctrl+K Command Bar */}
-          <div className="relative flex-1 min-w-[260px] max-w-2xl">
+          <div className="relative min-w-[260px] flex-1 max-w-2xl">
             <form onSubmit={handleSubmit} className="relative flex items-center">
               <Sparkles className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#6366F1]" />
               <input
@@ -103,7 +105,6 @@ export function TopCommandBar() {
                 value={query}
                 onFocus={() => setPaletteOpen(true)}
                 onBlur={() => {
-                  // Delay slightly so chip/dropdown clicks register
                   setTimeout(() => setPaletteOpen(false), 140);
                 }}
                 onChange={(e) => setQuery(e.target.value)}
@@ -148,21 +149,40 @@ export function TopCommandBar() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-              isMorphed
-                ? 'border-[#6366F1]/40 bg-[#6366F1]/12 text-[#A5B4FC] hover:bg-[#6366F1]/20'
-                : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
-            }`}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Full Dashboard
-          </button>
+          {/* Right Actions: Prominent Accessibility Mode + Full Dashboard Reset */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleA11yMode}
+              aria-pressed={a11yMode}
+              title="Large text, high contrast, single-column layout, instant transitions"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                a11yMode
+                  ? 'border-[#10B981] bg-[#10B981]/20 text-white'
+                  : 'border-white/[0.1] bg-[#111114] text-zinc-200 hover:border-white/[0.2]'
+              }`}
+            >
+              <Accessibility className="h-3.5 w-3.5" />
+              <span>Accessibility Mode</span>
+              {a11yMode && <span className="font-mono text-[10px] text-[#6EE7B7]">ON</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleReset}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                isMorphed
+                  ? 'border-[#6366F1]/40 bg-[#6366F1]/12 text-[#A5B4FC] hover:bg-[#6366F1]/20'
+                  : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
+              }`}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Full Dashboard
+            </button>
+          </div>
         </div>
 
-        {/* Secondary Row: Example Intent Chips + Context Signal Selectors */}
+        {/* Secondary Row: Example Chips + Quick Signal Selectors */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
@@ -187,7 +207,7 @@ export function TopCommandBar() {
                 aria-label="Device signal"
                 value={signals.device}
                 onChange={(e) => setSignals({ device: e.target.value as DeviceType })}
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200 focus:border-[#6366F1] focus:outline-none"
+                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
               >
                 <option value="desktop">desktop</option>
                 <option value="tablet">tablet</option>
@@ -201,7 +221,7 @@ export function TopCommandBar() {
                 aria-label="Urgency signal"
                 value={signals.urgency}
                 onChange={(e) => setSignals({ urgency: e.target.value as UrgencyLevel })}
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200 focus:border-[#6366F1] focus:outline-none"
+                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
               >
                 <option value="low">low</option>
                 <option value="medium">medium</option>
@@ -217,7 +237,7 @@ export function TopCommandBar() {
                 onChange={(e) =>
                   setSignals({ accessibility: e.target.value as AccessibilityMode })
                 }
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200 focus:border-[#6366F1] focus:outline-none"
+                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
               >
                 <option value="none">none</option>
                 <option value="low-vision">low-vision</option>
@@ -231,7 +251,7 @@ export function TopCommandBar() {
                 aria-label="Role signal"
                 value={signals.role}
                 onChange={(e) => setSignals({ role: e.target.value as UserRole })}
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200 focus:border-[#6366F1] focus:outline-none"
+                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
               >
                 <option value="ops-engineer">ops-engineer</option>
                 <option value="executive">executive</option>

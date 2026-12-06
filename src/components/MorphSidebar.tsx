@@ -1,4 +1,13 @@
-import { Activity, Building2, CheckCircle2, DollarSign, LayoutGrid, ShieldAlert, Wallet } from 'lucide-react';
+import { useRef, type KeyboardEvent } from 'react';
+import {
+  Activity,
+  Building2,
+  CheckCircle2,
+  DollarSign,
+  LayoutGrid,
+  ShieldAlert,
+  Wallet,
+} from 'lucide-react';
 import { WIDGET_REGISTRY, getWidgetById } from '../registry/widgetRegistry';
 import { useMorphStore } from '../store/morphStore';
 import type { WidgetCategory } from '../types/widget';
@@ -18,6 +27,8 @@ const FULL_DASHBOARD_SECTIONS: {
 ];
 
 export function MorphSidebar() {
+  const stepButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const activeStepIndex = useMorphStore((s) => s.activeStepIndex);
   const setActiveStepIndex = useMorphStore((s) => s.setActiveStepIndex);
@@ -31,6 +42,27 @@ export function MorphSidebar() {
     if (widgetId) {
       const target = document.querySelector(`[data-widget-id="${widgetId}"]`);
       target?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
+  const handleStepKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const lastIdx = currentSpec.flow.length - 1;
+    let nextIdx: number | null = null;
+
+    if (e.key === 'ArrowDown') {
+      nextIdx = idx < lastIdx ? idx + 1 : 0;
+    } else if (e.key === 'ArrowUp') {
+      nextIdx = idx > 0 ? idx - 1 : lastIdx;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = lastIdx;
+    }
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      stepButtonRefs.current[nextIdx]?.focus();
+      handleSelectStep(nextIdx, currentSpec.flow[nextIdx]);
     }
   };
 
@@ -55,6 +87,7 @@ export function MorphSidebar() {
               <button
                 key={sec.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setCategoryFilter(sec.id)}
                 className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors ${
                   active
@@ -96,7 +129,7 @@ export function MorphSidebar() {
 
       <ProgressBar percent={progressPct} tone="indigo" className="mb-4" />
 
-      <nav className="flex flex-col gap-1.5">
+      <nav className="flex flex-col gap-1.5" aria-label="Workflow steps keyboard navigation">
         {currentSpec.flow.map((widgetId, idx) => {
           const stepLabel = currentSpec.navigation[idx] ?? `Step ${idx + 1}`;
           const widgetTitle = getWidgetById(widgetId)?.title ?? widgetId;
@@ -106,8 +139,13 @@ export function MorphSidebar() {
           return (
             <button
               key={`${widgetId}-${idx}`}
+              ref={(el) => {
+                stepButtonRefs.current[idx] = el;
+              }}
               type="button"
+              aria-current={isCurrent ? 'step' : undefined}
               onClick={() => handleSelectStep(idx, widgetId)}
+              onKeyDown={(e) => handleStepKeyDown(e, idx)}
               className={`group flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${
                 isCurrent
                   ? 'border-[#6366F1]/50 bg-[#6366F1]/12 text-zinc-100'
@@ -138,7 +176,11 @@ export function MorphSidebar() {
         })}
       </nav>
 
-      <div className="mt-4 space-y-1 border-t border-white/[0.06] pt-3 text-[11px] text-zinc-500">
+      <p className="mt-3 text-[10px] text-zinc-500">
+        Tip: use ↑ / ↓ arrow keys to step through workflow.
+      </p>
+
+      <div className="mt-3 space-y-1 border-t border-white/[0.06] pt-3 text-[11px] text-zinc-500">
         <div className="flex justify-between">
           <span>Secondary rail</span>
           <span className="font-mono text-zinc-300 tabular-nums">
