@@ -127,17 +127,10 @@ function applyContextSignals(spec: LayoutSpec, signals: ContextSignals): LayoutS
     next.urgency = 'low';
   }
 
-  // 2. Device signal: mobile forces compact density & one step at a time.
+  // 2. Device signal: mobile forces compact density & one-step-at-a-time navigation.
   if (signals.device === 'mobile') {
     next.density = 'compact';
-    if (next.flow.length > 1) {
-      const deferredSteps = next.flow.slice(1);
-      next.flow = [next.flow[0]];
-      next.navigation = next.navigation.length > 0 ? [next.navigation[0]] : [];
-      next.secondary = [
-        ...deferredSteps,
-        ...next.secondary.filter((id) => !deferredSteps.includes(id)),
-      ];
+    if (next.flow.length > 1 && next.intent !== 'full_dashboard') {
       if (!next.controls.includes('Next Step')) {
         next.controls.push('Next Step');
       }

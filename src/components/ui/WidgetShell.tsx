@@ -5,13 +5,10 @@ interface WidgetShellProps {
   entry: WidgetRegistryEntry;
   size: WidgetSize;
   onSizeChange?: (id: string, nextSize: WidgetSize) => void;
+  stepBadge?: string;
+  highlighted?: boolean;
+  className?: string;
 }
-
-const SIZE_SPAN_CLASSES: Record<WidgetSize, string> = {
-  compact: 'col-span-12 md:col-span-6 xl:col-span-3',
-  standard: 'col-span-12 md:col-span-6 xl:col-span-4',
-  expanded: 'col-span-12 xl:col-span-8',
-};
 
 const SIZE_ICON_MAP: Record<WidgetSize, { icon: typeof Minimize2; label: string }> = {
   compact: { icon: Minimize2, label: 'Compact' },
@@ -19,17 +16,33 @@ const SIZE_ICON_MAP: Record<WidgetSize, { icon: typeof Minimize2; label: string 
   expanded: { icon: Maximize2, label: 'Expanded' },
 };
 
-export function WidgetShell({ entry, size, onSizeChange }: WidgetShellProps) {
+export function WidgetShell({
+  entry,
+  size,
+  onSizeChange,
+  stepBadge,
+  highlighted = false,
+  className = '',
+}: WidgetShellProps) {
   const WidgetComponent = entry.component;
 
   return (
     <article
       data-widget-id={entry.id}
       data-widget-size={size}
-      className={`${SIZE_SPAN_CLASSES[size]} group flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#111114] p-4 transition-colors hover:border-white/[0.14]`}
+      className={`group flex h-full flex-col justify-between rounded-xl border bg-[#111114] p-4 transition-colors ${
+        highlighted
+          ? 'border-[#6366F1]/60 ring-1 ring-[#6366F1]/30'
+          : 'border-white/[0.08] hover:border-white/[0.15]'
+      } ${className}`}
     >
       <header className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
+          {stepBadge && (
+            <div className="mb-1 inline-flex items-center gap-1 rounded bg-[#6366F1]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]">
+              {stepBadge}
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <h2 className="truncate text-[13px] font-medium tracking-tight text-zinc-100">
               {entry.title}
