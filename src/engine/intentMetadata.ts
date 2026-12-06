@@ -4,6 +4,20 @@ export interface ClickPathComparison {
   webmorphSteps: string[];
 }
 
+export const INTENT_ACCENT_MAP: Record<string, string> = {
+  investigate_failures: '#F43F5E', // danger
+  fraud_response: '#F59E0B', // warning
+  review_revenue: '#10B981', // success
+  process_refunds: '#6366F1', // accent
+  settlement_check: '#06B6D4', // cyan
+  executive_summary: '#818CF8', // indigo
+  full_dashboard: '#6366F1', // default accent
+};
+
+export function getIntentAccent(intent: string): string {
+  return INTENT_ACCENT_MAP[intent] ?? '#6366F1';
+}
+
 export interface NextIntentSuggestion {
   label: string;
   query: string;

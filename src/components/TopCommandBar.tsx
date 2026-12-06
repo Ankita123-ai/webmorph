@@ -1,5 +1,20 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Accessibility, Command, Layers, RotateCcw, Sparkles } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import {
+  Accessibility,
+  Command,
+  HelpCircle,
+  Keyboard,
+  Layers,
+  Mic,
+  MicOff,
+  Moon,
+  Play,
+  PlayCircle,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  UserCheck,
+} from 'lucide-react';
 import type {
   AccessibilityMode,
   DeviceType,
@@ -13,71 +28,179 @@ const EXAMPLE_CHIPS = [
   'Investigate failed transactions',
   'Fraud right now',
   'Executive summary',
-  'Process refunds',
-  'Check settlement liquidity',
 ];
 
-export function TopCommandBar() {
+const PERSONAS: { id: UserRole; label: string }[] = [
+  { id: 'ops-engineer', label: 'Ops Engineer' },
+  { id: 'executive', label: 'Executive' },
+  { id: 'support-agent', label: 'Support Agent' },
+];
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+}
+
+interface TopCommandBarProps {
+  onOpenPalette: () => void;
+  onReplayTour: () => void;
+  onOpenShortcuts: () => void;
+  demoActive: boolean;
+  onStartDemo: () => void;
+}
+
+export function TopCommandBar({
+  onOpenPalette,
+  onReplayTour,
+  onOpenShortcuts,
+  demoActive,
+  onStartDemo,
+}: TopCommandBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [listening, setListening] = useState(false);
 
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const signals = useMorphStore((s) => s.signals);
   const a11yMode = useMorphStore((s) => s.a11yMode);
+  const theme = useMorphStore((s) => s.theme);
+  const inferenceSource = useMorphStore((s) => s.inferenceSource);
+  const commandInputDraft = useMorphStore((s) => s.commandInputDraft);
+  const setCommandInputDraft = useMorphStore((s) => s.setCommandInputDraft);
   const submitIntent = useMorphStore((s) => s.submitIntent);
   const setSignals = useMorphStore((s) => s.setSignals);
   const resetSpec = useMorphStore((s) => s.resetSpec);
   const toggleA11yMode = useMorphStore((s) => s.toggleA11yMode);
+  const toggleTheme = useMorphStore((s) => s.toggleTheme);
+  const addToast = useMorphStore((s) => s.addToast);
 
   const isMorphed = currentSpec.intent !== 'full_dashboard';
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setPaletteOpen(true);
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      } else if (e.key === 'Escape') {
-        setPaletteOpen(false);
-        inputRef.current?.blur();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    submitIntent(query);
-    setPaletteOpen(false);
+    submitIntent(commandInputDraft);
   };
 
   const handleChipClick = (chip: string) => {
-    setQuery(chip);
+    setCommandInputDraft(chip);
     submitIntent(chip);
-    setPaletteOpen(false);
   };
 
   const handleReset = () => {
-    setQuery('');
+    setCommandInputDraft('');
     resetSpec();
-    setPaletteOpen(false);
+  };
+
+  const handleVoiceInput = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+
+    const RecognitionCtor = getSpeechRecognitionCtor();
+    if (!RecognitionCtor) {
+      addToast(
+        'Voice input is not supported in this browser — type or press Ctrl+K',
+        'warning',
+      );
+      return;
+    }
+
+    try {
+      const recognition = new RecognitionCtor();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0]?.[0]?.transcript ?? '';
+        setListening(false);
+        if (transcript.trim()) {
+          setCommandInputDraft(transcript);
+          submitIntent(transcript);
+        }
+      };
+
+      recognition.onerror = () => {
+        setListening(false);
+        addToast('Voice recognition could not capture audio', 'warning');
+      };
+
+      recognition.onend = () => {
+        setListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      setListening(true);
+      addToast('Listening for voice command...', 'accent');
+      recognition.start();
+    } catch {
+      setListening(false);
+      addToast('Voice input could not be started in this browser', 'warning');
+    }
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/92 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1680px] flex-col gap-2 px-4 py-2.5 sm:px-6">
+    <header
+      className="wm-accent-transition sticky top-0 z-30 overflow-visible border-b backdrop-blur-md"
+      style={{
+        borderColor: 'var(--border)',
+        backgroundColor:
+          theme === 'light'
+            ? 'rgba(255, 255, 255, 0.88)'
+            : 'rgba(11, 13, 18, 0.88)',
+      }}
+    >
+      {/* Ambient radial glow tied to current intent --accent */}
+      <div
+        aria-hidden="true"
+        className="wm-accent-transition pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(60% 130% at 50% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 72%)',
+        }}
+      />
+
+      <div className="mx-auto flex max-w-[1680px] flex-col gap-2 px-3 py-2.5 sm:px-6">
         {/* Primary Row */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#6366F1]/40 bg-[#6366F1]/15 text-[#A5B4FC]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <div
+              className="wm-accent-transition flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border"
+              style={{
+                borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
+                backgroundColor: 'color-mix(in srgb, var(--accent) 16%, transparent)',
+                color: 'var(--accent)',
+              }}
+            >
               <Layers className="h-4 w-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold tracking-tight text-zinc-100">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-semibold tracking-tight text-[var(--text)]">
                   WebMorph
                 </span>
                 <Badge tone={isMorphed ? 'indigo' : 'neutral'}>
@@ -88,112 +211,245 @@ export function TopCommandBar() {
                     {Math.round(currentSpec.confidence * 100)}%
                   </Badge>
                 )}
+                <Badge
+                  tone={inferenceSource === 'ai' ? 'emerald' : 'neutral'}
+                  className="ml-0.5"
+                >
+                  {inferenceSource === 'ai' ? 'AI' : 'Rules (offline)'}
+                </Badge>
               </div>
-              <p className="hidden text-[11px] text-zinc-500 sm:block">
+              <p className="hidden text-[11px] text-[var(--muted)] sm:block">
                 Adaptive Payments Operations
               </p>
             </div>
           </div>
 
-          {/* Inline + Ctrl+K Command Bar */}
-          <div className="relative min-w-[260px] flex-1 max-w-2xl">
+          {/* Inline Command Bar + Voice Mic + Ctrl+K Palette Trigger */}
+          <div
+            data-tour="command-bar"
+            className="relative order-3 w-full min-w-0 sm:order-2 sm:min-w-[240px] sm:flex-1 sm:max-w-2xl"
+          >
             <form onSubmit={handleSubmit} className="relative flex items-center">
-              <Sparkles className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#6366F1]" />
+              <Sparkles
+                className="wm-accent-transition pointer-events-none absolute left-3 h-3.5 w-3.5"
+                style={{ color: 'var(--accent)' }}
+              />
               <input
                 ref={inputRef}
                 type="text"
-                value={query}
-                onFocus={() => setPaletteOpen(true)}
-                onBlur={() => {
-                  setTimeout(() => setPaletteOpen(false), 140);
-                }}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Type an intent (e.g. 'Investigate failed transactions', 'Fraud right now')..."
-                className="w-full rounded-lg border border-white/[0.1] bg-[#111114] py-1.5 pl-8 pr-28 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#6366F1] focus:outline-none"
+                value={commandInputDraft}
+                onChange={(e) => setCommandInputDraft(e.target.value)}
+                aria-label="Describe operational intent"
+                placeholder="Type or speak an intent (e.g. 'Investigate failed transactions')..."
+                className="w-full rounded-[8px] border bg-[var(--surface)] py-1.5 pl-8 pr-36 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+                style={{ borderColor: 'var(--border)' }}
               />
-              <div className="absolute right-1.5 flex items-center gap-1.5">
-                <kbd className="hidden items-center gap-0.5 rounded border border-white/[0.1] bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 sm:inline-flex">
+              <div className="absolute right-1.5 flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleVoiceInput}
+                  aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+                  title={listening ? 'Stop listening' : 'Voice command (Web Speech API)'}
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-[6px] border transition-colors ${
+                    listening
+                      ? 'animate-pulse border-rose-500/60 bg-rose-500/20 text-rose-400'
+                      : 'text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                  style={
+                    !listening
+                      ? {
+                          borderColor: 'var(--border)',
+                          backgroundColor: 'var(--bg)',
+                        }
+                      : undefined
+                  }
+                >
+                  {listening ? (
+                    <MicOff className="h-3 w-3" />
+                  ) : (
+                    <Mic className="h-3 w-3" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenPalette}
+                  aria-label="Open command palette (Ctrl+K)"
+                  title="Open Command Palette (Ctrl+K)"
+                  className="hidden items-center gap-0.5 rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)] hover:text-[var(--text)] sm:inline-flex"
+                  style={{
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--bg)',
+                  }}
+                >
                   <Command className="h-2.5 w-2.5" />K
-                </kbd>
+                </button>
                 <button
                   type="submit"
-                  className="rounded-md bg-[#6366F1] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#5558E6]"
+                  aria-label="Morph layout from intent"
+                  title="Morph dashboard"
+                  className="wm-accent-transition rounded-[6px] px-2.5 py-1 text-[11px] font-medium text-white shadow-sm hover:opacity-90"
+                  style={{ backgroundColor: 'var(--accent)' }}
                 >
                   Morph
                 </button>
               </div>
             </form>
-
-            {paletteOpen && (
-              <div className="absolute left-0 right-0 top-full z-40 mt-1.5 rounded-xl border border-white/[0.12] bg-[#111114] p-2 shadow-2xl">
-                <div className="mb-1.5 px-2 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-                  Suggested Intents
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  {EXAMPLE_CHIPS.map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        handleChipClick(chip);
-                      }}
-                      className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-300 transition-colors hover:bg-[#6366F1]/15 hover:text-white"
-                    >
-                      <span>{chip}</span>
-                      <span className="font-mono text-[10px] text-zinc-500">Enter ↵</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Right Actions: Prominent Accessibility Mode + Full Dashboard Reset */}
-          <div className="flex items-center gap-2">
+          {/* Right Actions: Demo + Theme + Help + Accessibility + Full Dashboard */}
+          <div className="order-2 flex items-center gap-1.5 sm:order-3">
+            <button
+              type="button"
+              onClick={onStartDemo}
+              disabled={demoActive}
+              aria-label="Start Presenter Demo"
+              title="Auto-play scripted Presenter Mode demo"
+              className="wm-accent-transition inline-flex h-8 items-center gap-1 rounded-[8px] border bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-50"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <Play className="h-3 w-3" style={{ color: 'var(--accent)' }} />
+              <span>Demo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border bg-[var(--surface)] text-[var(--text)] transition-colors hover:border-[var(--border-strong)]"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </button>
+
+            {/* Help Menu (Replay Tour + Shortcuts) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setHelpOpen((prev) => !prev)}
+                aria-expanded={helpOpen}
+                aria-label="Help menu"
+                title="Help, guided tour & keyboard shortcuts (?)"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border bg-[var(--surface)] text-[var(--text)] transition-colors hover:border-[var(--border-strong)]"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+              </button>
+
+              {helpOpen && (
+                <div
+                  className="absolute right-0 top-full z-40 mt-1.5 w-52 rounded-[10px] border p-1.5 shadow-xl"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--surface)',
+                    boxShadow: 'var(--shadow-elevated)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      onReplayTour();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs text-[var(--text)] hover:bg-white/[0.06]"
+                  >
+                    <PlayCircle className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                    Replay tour
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      onOpenShortcuts();
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs text-[var(--text)] hover:bg-white/[0.06]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Keyboard className="h-3.5 w-3.5 text-[var(--muted)]" />
+                      Keyboard shortcuts
+                    </span>
+                    <kbd className="font-mono text-[10px] text-[var(--muted)]">?</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      onOpenPalette();
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs text-[var(--text)] hover:bg-white/[0.06]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Command className="h-3.5 w-3.5 text-[var(--muted)]" />
+                      Command palette
+                    </span>
+                    <kbd className="font-mono text-[10px] text-[var(--muted)]">Ctrl+K</kbd>
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={toggleA11yMode}
               aria-pressed={a11yMode}
+              aria-label="Toggle Accessibility Mode"
               title="Large text, high contrast, single-column layout, instant transitions"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border px-2.5 text-xs font-medium transition-colors ${
                 a11yMode
-                  ? 'border-[#10B981] bg-[#10B981]/20 text-white'
-                  : 'border-white/[0.1] bg-[#111114] text-zinc-200 hover:border-white/[0.2]'
+                  ? 'border-[#10B981] bg-[#10B981]/20 text-[var(--text)]'
+                  : 'bg-[var(--surface)] text-[var(--text)] hover:border-[var(--border-strong)]'
               }`}
+              style={!a11yMode ? { borderColor: 'var(--border)' } : undefined}
             >
               <Accessibility className="h-3.5 w-3.5" />
-              <span>Accessibility Mode</span>
-              {a11yMode && <span className="font-mono text-[10px] text-[#6EE7B7]">ON</span>}
+              <span className="hidden md:inline">Accessibility</span>
+              {a11yMode && (
+                <span className="font-mono text-[10px] text-[#10B981]">ON</span>
+              )}
             </button>
 
             <button
               type="button"
               onClick={handleReset}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              aria-label="Reset to Full Dashboard"
+              title="Reset to 20-widget Full Dashboard"
+              className="wm-accent-transition inline-flex h-8 items-center gap-1.5 rounded-[8px] border bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--text)] hover:border-[var(--border-strong)]"
+              style={
                 isMorphed
-                  ? 'border-[#6366F1]/40 bg-[#6366F1]/12 text-[#A5B4FC] hover:bg-[#6366F1]/20'
-                  : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
-              }`}
+                  ? {
+                      borderColor: 'color-mix(in srgb, var(--accent) 50%, transparent)',
+                      backgroundColor: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+                    }
+                  : { borderColor: 'var(--border)' }
+              }
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Full Dashboard
+              <span className="hidden sm:inline">Full Dashboard</span>
             </button>
           </div>
         </div>
 
-        {/* Secondary Row: Example Chips + Quick Signal Selectors */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2">
+        {/* Secondary Row: Example Chips + Polished Persona Switcher + Quick Signals */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
+          style={{ borderColor: 'var(--border)' }}
+        >
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+            <span className="mr-1 text-[10px] font-medium uppercase tracking-wider text-[var(--muted)]">
               Try:
             </span>
-            {EXAMPLE_CHIPS.slice(0, 3).map((chip) => (
+            {EXAMPLE_CHIPS.map((chip) => (
               <button
                 key={chip}
                 type="button"
                 onClick={() => handleChipClick(chip)}
-                className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] text-zinc-300 transition-colors hover:border-[#6366F1]/40 hover:bg-[#6366F1]/10 hover:text-white"
+                className="rounded-[8px] border bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--text)] transition-colors hover:border-[var(--accent)]"
+                style={{ borderColor: 'var(--border)' }}
               >
                 {chip}
               </button>
@@ -201,13 +457,54 @@ export function TopCommandBar() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <label className="flex items-center gap-1 text-zinc-500">
+            {/* Polished Persona Switcher */}
+            <div
+              role="group"
+              aria-label="Persona switcher"
+              className="flex items-center rounded-[8px] border bg-[var(--surface)] p-0.5"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <span className="hidden items-center gap-1 px-1.5 text-[10px] text-[var(--muted)] md:inline-flex">
+                <UserCheck className="h-3 w-3" />
+                Persona
+              </span>
+              {PERSONAS.map((persona) => {
+                const active = signals.role === persona.id;
+                return (
+                  <button
+                    key={persona.id}
+                    type="button"
+                    onClick={() => {
+                      setSignals({ role: persona.id });
+                      addToast(`Persona switched to ${persona.label}`, 'accent');
+                    }}
+                    aria-pressed={active}
+                    title={`Switch persona to ${persona.label}`}
+                    className="wm-accent-transition rounded-[6px] px-2 py-0.5 text-[11px] font-medium"
+                    style={
+                      active
+                        ? {
+                            backgroundColor:
+                              'color-mix(in srgb, var(--accent) 20%, transparent)',
+                            color: 'var(--accent)',
+                          }
+                        : { color: 'var(--muted)' }
+                    }
+                  >
+                    {persona.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="flex items-center gap-1 text-[var(--muted)]">
               <span>Device</span>
               <select
                 aria-label="Device signal"
                 value={signals.device}
                 onChange={(e) => setSignals({ device: e.target.value as DeviceType })}
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
+                className="rounded-[6px] border bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text)]"
+                style={{ borderColor: 'var(--border)' }}
               >
                 <option value="desktop">desktop</option>
                 <option value="tablet">tablet</option>
@@ -215,13 +512,14 @@ export function TopCommandBar() {
               </select>
             </label>
 
-            <label className="flex items-center gap-1 text-zinc-500">
+            <label className="flex items-center gap-1 text-[var(--muted)]">
               <span>Urgency</span>
               <select
                 aria-label="Urgency signal"
                 value={signals.urgency}
                 onChange={(e) => setSignals({ urgency: e.target.value as UrgencyLevel })}
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
+                className="rounded-[6px] border bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text)]"
+                style={{ borderColor: 'var(--border)' }}
               >
                 <option value="low">low</option>
                 <option value="medium">medium</option>
@@ -229,7 +527,7 @@ export function TopCommandBar() {
               </select>
             </label>
 
-            <label className="flex items-center gap-1 text-zinc-500">
+            <label className="flex items-center gap-1 text-[var(--muted)]">
               <span>A11y</span>
               <select
                 aria-label="Accessibility signal"
@@ -237,25 +535,12 @@ export function TopCommandBar() {
                 onChange={(e) =>
                   setSignals({ accessibility: e.target.value as AccessibilityMode })
                 }
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
+                className="rounded-[6px] border bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text)]"
+                style={{ borderColor: 'var(--border)' }}
               >
                 <option value="none">none</option>
                 <option value="low-vision">low-vision</option>
                 <option value="reduced-motion">reduced-motion</option>
-              </select>
-            </label>
-
-            <label className="flex items-center gap-1 text-zinc-500">
-              <span>Role</span>
-              <select
-                aria-label="Role signal"
-                value={signals.role}
-                onChange={(e) => setSignals({ role: e.target.value as UserRole })}
-                className="rounded border border-white/[0.08] bg-[#111114] px-1.5 py-0.5 text-[11px] text-zinc-200"
-              >
-                <option value="ops-engineer">ops-engineer</option>
-                <option value="executive">executive</option>
-                <option value="support-agent">support-agent</option>
               </select>
             </label>
           </div>

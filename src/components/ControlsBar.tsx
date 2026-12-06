@@ -3,6 +3,7 @@ import {
   Columns2,
   HelpCircle,
   History,
+  Link2,
   RotateCcw,
   SlidersHorizontal,
   ThumbsDown,
@@ -10,7 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useFeedbackStore } from '../store/feedbackStore';
-import { useMorphStore } from '../store/morphStore';
+import { buildShareUrl, useMorphStore } from '../store/morphStore';
 import { Badge } from './ui/Badge';
 
 interface ControlsBarProps {
@@ -35,11 +36,29 @@ export function ControlsBar({
   onToggleDev,
 }: ControlsBarProps) {
   const currentSpec = useMorphStore((s) => s.currentSpec);
+  const signals = useMorphStore((s) => s.signals);
+  const lastInput = useMorphStore((s) => s.lastInput);
   const actionFeedback = useMorphStore((s) => s.actionFeedback);
   const compareMode = useMorphStore((s) => s.compareMode);
   const triggerControl = useMorphStore((s) => s.triggerControl);
   const recomputeWithFeedback = useMorphStore((s) => s.recomputeWithFeedback);
   const toggleCompareMode = useMorphStore((s) => s.toggleCompareMode);
+  const addToast = useMorphStore((s) => s.addToast);
+
+  const handleCopyShareLink = async () => {
+    const shareUrl = buildShareUrl(currentSpec, lastInput, signals);
+    try {
+      window.history.replaceState(null, '', shareUrl);
+    } catch {
+      // Ignore history errors
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      addToast('Shareable layout link copied to clipboard', 'success');
+    } catch {
+      addToast('URL updated with current intent & signals', 'accent');
+    }
+  };
 
   const layoutVote = useFeedbackStore((s) => s.layoutVotes[currentSpec.intent]);
   const adaptationLogCount = useFeedbackStore((s) => s.adaptationLog.length);
@@ -55,17 +74,25 @@ export function ControlsBar({
       currentSpec.secondary,
     );
     recomputeWithFeedback();
+    addToast(
+      vote === 'up' ? 'Boosted layout weights' : 'Penalized layout weights',
+      vote === 'up' ? 'success' : 'warning',
+    );
   };
 
   const handleResetLearning = () => {
     resetLearning();
     recomputeWithFeedback();
+    addToast('Learning weights reset', 'neutral');
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0C0C0F] px-4 py-2 sm:px-6">
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 border-b bg-[var(--bg)] px-4 py-2 sm:px-6"
+      style={{ borderColor: 'var(--border)' }}
+    >
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+        <span className="mr-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
           <Zap className="h-3 w-3 text-[#10B981]" />
           Controls
         </span>
@@ -74,7 +101,8 @@ export function ControlsBar({
             key={control}
             type="button"
             onClick={() => triggerControl(control)}
-            className="rounded-md border border-white/[0.09] bg-[#141418] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:border-[#6366F1]/50 hover:bg-[#6366F1]/12 hover:text-white"
+            className="wm-accent-transition rounded-[8px] border bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:border-[var(--accent)]"
+            style={{ borderColor: 'var(--border)' }}
           >
             {control}
           </button>
@@ -90,13 +118,20 @@ export function ControlsBar({
       <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
+          data-tour="signals-toggle"
           onClick={onToggleSignals}
           aria-expanded={signalsOpen}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+          title="Toggle 7 Context Signals panel"
+          className="wm-accent-transition inline-flex items-center gap-1.5 rounded-[8px] border bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium"
+          style={
             signalsOpen
-              ? 'border-[#6366F1]/50 bg-[#6366F1]/15 text-[#A5B4FC]'
-              : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
-          }`}
+              ? {
+                  borderColor: 'color-mix(in srgb, var(--accent) 55%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                  color: 'var(--accent)',
+                }
+              : { borderColor: 'var(--border)', color: 'var(--text)' }
+          }
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
           Context Signals (7)
@@ -106,11 +141,12 @@ export function ControlsBar({
           type="button"
           onClick={toggleCompareMode}
           aria-pressed={compareMode}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+          className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
             compareMode
-              ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#6EE7B7]'
-              : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
+              ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]'
+              : 'bg-[var(--surface)] text-[var(--text)] hover:border-[var(--border-strong)]'
           }`}
+          style={!compareMode ? { borderColor: 'var(--border)' } : undefined}
         >
           <Columns2 className="h-3.5 w-3.5" />
           Before / After
@@ -118,19 +154,21 @@ export function ControlsBar({
 
         {/* Whole-layout feedback (Thumbs Up / Thumbs Down) */}
         <div
-          className="flex items-center rounded-md border border-white/[0.08] bg-[#111114] p-0.5"
+          className="flex items-center rounded-[8px] border bg-[var(--surface)] p-0.5"
+          style={{ borderColor: 'var(--border)' }}
           role="group"
           aria-label="Rate this layout"
         >
           <button
             type="button"
             onClick={() => handleVote('up')}
+            aria-label="Thumbs up for this layout"
             title="Layout helpful (+0.12 flow, +0.06 secondary)"
             aria-pressed={layoutVote === 'up'}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
               layoutVote === 'up'
-                ? 'bg-[#10B981]/20 text-[#6EE7B7]'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'bg-[#10B981]/20 text-[#10B981]'
+                : 'text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
             <ThumbsUp className="h-3 w-3" />
@@ -138,12 +176,13 @@ export function ControlsBar({
           <button
             type="button"
             onClick={() => handleVote('down')}
+            aria-label="Thumbs down for this layout"
             title="Layout unhelpful (-0.12 flow, -0.06 secondary)"
             aria-pressed={layoutVote === 'down'}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
               layoutVote === 'down'
-                ? 'bg-rose-500/20 text-rose-300'
-                : 'text-zinc-400 hover:text-zinc-200'
+                ? 'bg-rose-500/20 text-rose-400'
+                : 'text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
             <ThumbsDown className="h-3 w-3" />
@@ -152,13 +191,20 @@ export function ControlsBar({
 
         <button
           type="button"
+          data-tour="why-button"
           onClick={onToggleWhy}
           aria-expanded={whyOpen}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+          title="Inspect intent confidence, reasons, and score breakdown"
+          className="wm-accent-transition inline-flex items-center gap-1.5 rounded-[8px] border bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium"
+          style={
             whyOpen
-              ? 'border-[#6366F1]/50 bg-[#6366F1]/15 text-[#A5B4FC]'
-              : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
-          }`}
+              ? {
+                  borderColor: 'color-mix(in srgb, var(--accent) 55%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                  color: 'var(--accent)',
+                }
+              : { borderColor: 'var(--border)', color: 'var(--text)' }
+          }
         >
           <HelpCircle className="h-3.5 w-3.5" />
           Why this layout?
@@ -168,16 +214,21 @@ export function ControlsBar({
           type="button"
           onClick={onToggleLog}
           aria-expanded={logOpen}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+          className="wm-accent-transition inline-flex items-center gap-1.5 rounded-[8px] border bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium"
+          style={
             logOpen
-              ? 'border-[#6366F1]/50 bg-[#6366F1]/15 text-[#A5B4FC]'
-              : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
-          }`}
+              ? {
+                  borderColor: 'color-mix(in srgb, var(--accent) 55%, transparent)',
+                  backgroundColor: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                  color: 'var(--accent)',
+                }
+              : { borderColor: 'var(--border)', color: 'var(--text)' }
+          }
         >
           <History className="h-3.5 w-3.5" />
           Adaptation Log
           {adaptationLogCount > 0 && (
-            <span className="rounded bg-white/[0.08] px-1 font-mono text-[10px] text-zinc-200 tabular-nums">
+            <span className="rounded bg-white/[0.08] px-1 font-mono text-[10px] tabular-nums">
               {adaptationLogCount}
             </span>
           )}
@@ -187,7 +238,8 @@ export function ControlsBar({
           type="button"
           onClick={handleResetLearning}
           title="Clear all learned widget weights, pins, and adaptation logs"
-          className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#111114] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:border-rose-500/40 hover:text-rose-200"
+          className="inline-flex items-center gap-1 rounded-[8px] border bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-rose-500/40 hover:text-rose-400"
+          style={{ borderColor: 'var(--border)' }}
         >
           <RotateCcw className="h-3 w-3" />
           Reset learning
@@ -195,13 +247,26 @@ export function ControlsBar({
 
         <button
           type="button"
+          onClick={handleCopyShareLink}
+          aria-label="Copy shareable layout link"
+          title="Encode current intent & signals in URL and copy link"
+          className="inline-flex items-center gap-1.5 rounded-[8px] border bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[var(--accent)]"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <Link2 className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+          Copy link
+        </button>
+
+        <button
+          type="button"
           onClick={onToggleDev}
           aria-expanded={devOpen}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+          className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
             devOpen
-              ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#6EE7B7]'
-              : 'border-white/[0.08] bg-[#111114] text-zinc-300 hover:border-white/[0.16]'
+              ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]'
+              : 'bg-[var(--surface)] text-[var(--text)] hover:border-[var(--border-strong)]'
           }`}
+          style={!devOpen ? { borderColor: 'var(--border)' } : undefined}
         >
           <Braces className="h-3.5 w-3.5" />
           Developer

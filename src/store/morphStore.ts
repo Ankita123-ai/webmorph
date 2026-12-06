@@ -1,8 +1,12 @@
 import { create } from 'zustand';
 import { getClickComparison } from '../engine/intentMetadata';
-import { detectIntent } from '../engine/ruleEngine';
+import { buildLayoutSpecForIntent, detectIntent } from '../engine/ruleEngine';
 import {
   classifyScreenSpace,
+  isAccessibilityMode,
+  isDeviceType,
+  isUrgencyLevel,
+  isUserRole,
   type ContextSignals,
   type LayoutSpec,
 } from '../engine/types';
@@ -18,21 +22,102 @@ export interface TimelineEntry {
   activeStepIndex: number;
 }
 
+export interface ToastMessage {
+  id: string;
+  text: string;
+  tone: 'accent' | 'success' | 'warning' | 'neutral';
+}
+
+export interface AnalyzingState {
+  active: boolean;
+  query: string;
+  targetConfidence: number;
+  targetLabel: string;
+}
+
 function getInitialWidth(): number {
   if (typeof window === 'undefined') return 1440;
   return window.innerWidth;
 }
 
-const initialWidth = getInitialWidth();
+function getInitialTheme(): 'dark' | 'light' {
+  if (typeof window === 'undefined') return 'dark';
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
 
-export const DEFAULT_CONTEXT_SIGNALS: ContextSignals = {
-  device: initialWidth < 768 ? 'mobile' : initialWidth < 1100 ? 'tablet' : 'desktop',
-  urgency: 'medium',
-  accessibility: 'none',
-  role: 'ops-engineer',
-  screenWidth: initialWidth,
-  screenSpace: classifyScreenSpace(initialWidth),
+const INTENT_QUERY_PRESETS: Record<string, string> = {
+  investigate_failures: 'Investigate failed transactions',
+  fraud_response: 'Fraud right now',
+  review_revenue: 'Review revenue and top merchants',
+  process_refunds: 'Process urgent refunds queue',
+  settlement_check: 'Check ACH settlement and liquidity float',
+  executive_summary: 'Executive summary',
 };
+
+function readInitialFromUrl(): {
+  signals: ContextSignals;
+  query: string;
+} {
+  const width = getInitialWidth();
+  const baseSignals: ContextSignals = {
+    device: width < 768 ? 'mobile' : width < 1100 ? 'tablet' : 'desktop',
+    urgency: 'medium',
+    accessibility: 'none',
+    role: 'ops-engineer',
+    screenWidth: width,
+    screenSpace: classifyScreenSpace(width),
+  };
+
+  if (typeof window === 'undefined') {
+    return { signals: baseSignals, query: '' };
+  }
+
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const device = params.get('device');
+    const urgency = params.get('urgency');
+    const a11y = params.get('a11y');
+    const role = params.get('role');
+    const q = params.get('q') ?? '';
+    const intentParam = params.get('intent') ?? '';
+
+    if (isDeviceType(device)) baseSignals.device = device;
+    if (isUrgencyLevel(urgency)) baseSignals.urgency = urgency;
+    if (isAccessibilityMode(a11y)) baseSignals.accessibility = a11y;
+    if (isUserRole(role)) baseSignals.role = role;
+
+    const restoredQuery = q || INTENT_QUERY_PRESETS[intentParam] || '';
+    return { signals: baseSignals, query: restoredQuery };
+  } catch {
+    return { signals: baseSignals, query: '' };
+  }
+}
+
+export function buildShareUrl(
+  spec: LayoutSpec,
+  lastInput: string,
+  signals: ContextSignals,
+): string {
+  if (typeof window === 'undefined') return '';
+  const url = new URL(window.location.href);
+  url.searchParams.set('intent', spec.intent);
+  if (lastInput.trim()) {
+    url.searchParams.set('q', lastInput.trim());
+  } else if (INTENT_QUERY_PRESETS[spec.intent]) {
+    url.searchParams.set('q', INTENT_QUERY_PRESETS[spec.intent]);
+  } else {
+    url.searchParams.delete('q');
+  }
+  url.searchParams.set('device', signals.device);
+  url.searchParams.set('urgency', signals.urgency);
+  url.searchParams.set('a11y', signals.accessibility);
+  url.searchParams.set('role', signals.role);
+  return url.toString();
+}
+
+const initialUrlState = readInitialFromUrl();
+const initialTheme = getInitialTheme();
+export const DEFAULT_CONTEXT_SIGNALS: ContextSignals = initialUrlState.signals;
 
 interface MorphState {
   currentSpec: LayoutSpec;
@@ -47,7 +132,17 @@ interface MorphState {
   sessionClicksSaved: number;
   compareMode: boolean;
   a11yMode: boolean;
-  submitIntent: (text: string) => LayoutSpec;
+  theme: 'dark' | 'light';
+  themeManualOverride: boolean;
+  analyzing: AnalyzingState | null;
+  lowConfidenceQuery: string | null;
+  toasts: ToastMessage[];
+  commandInputDraft: string;
+  accuracyAnsweredForTimelineId: string | null;
+  inferenceSource: InferenceSource;
+  setCommandInputDraft: (text: string) => void;
+  markAccuracyAnswered: () => void;
+  submitIntent: (text: string, options?: { instant?: boolean }) => LayoutSpec;
   setSignals: (partial: Partial<ContextSignals>) => void;
   updateScreenWidth: (width: number) => void;
   recomputeWithFeedback: () => void;
@@ -62,6 +157,11 @@ interface MorphState {
   redoMorph: () => void;
   toggleCompareMode: () => void;
   toggleA11yMode: () => void;
+  toggleTheme: () => void;
+  syncSystemTheme: (theme: 'dark' | 'light') => void;
+  clearLowConfidence: () => void;
+  addToast: (text: string, tone?: ToastMessage['tone']) => void;
+  dismissToast: (id: string) => void;
 }
 
 function readFeedbackSnapshot(): FeedbackSnapshot {
@@ -85,8 +185,72 @@ function makeTimelineEntry(
   };
 }
 
-const initialSpec = detectIntent('', DEFAULT_CONTEXT_SIGNALS, readFeedbackSnapshot());
-const initialEntry = makeTimelineEntry('', initialSpec, DEFAULT_CONTEXT_SIGNALS, 0);
+export type InferenceSource = 'ai' | 'rules';
+
+interface AiIntentPayload {
+  intent: string;
+  confidence: number;
+  reasons: string[];
+}
+
+function isValidAiIntentPayload(value: unknown): value is AiIntentPayload {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.intent === 'string' &&
+    typeof record.confidence === 'number' &&
+    Number.isFinite(record.confidence) &&
+    record.confidence >= 0 &&
+    record.confidence <= 1 &&
+    Array.isArray(record.reasons) &&
+    record.reasons.every((r) => typeof r === 'string')
+  );
+}
+
+async function fetchAiIntentWithTimeout(
+  text: string,
+  signals: ContextSignals,
+  timeoutMs = 3000,
+): Promise<AiIntentPayload | null> {
+  if (typeof fetch === 'undefined') return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch('/api/intent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, signals }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const json: unknown = await res.json();
+    if (!isValidAiIntentPayload(json)) return null;
+    return json;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let analyzeTimer: ReturnType<typeof setTimeout> | null = null;
+let activeSubmitToken = 0;
+
+const initialSpec = detectIntent(
+  initialUrlState.query,
+  DEFAULT_CONTEXT_SIGNALS,
+  readFeedbackSnapshot(),
+);
+const initialEntry = makeTimelineEntry(
+  initialUrlState.query,
+  initialSpec,
+  DEFAULT_CONTEXT_SIGNALS,
+  0,
+);
 
 export const useMorphStore = create<MorphState>((set, get) => ({
   currentSpec: initialSpec,
@@ -94,41 +258,143 @@ export const useMorphStore = create<MorphState>((set, get) => ({
   history: [],
   timeline: [initialEntry],
   timelineIndex: 0,
-  lastInput: '',
+  lastInput: initialUrlState.query,
   activeStepIndex: 0,
   activeCategoryFilter: 'all',
   actionFeedback: null,
-  sessionClicksSaved: 0,
+  sessionClicksSaved: getClickComparison(initialSpec.intent).clicksSaved,
   compareMode: false,
-  a11yMode: false,
+  a11yMode: DEFAULT_CONTEXT_SIGNALS.accessibility === 'low-vision',
+  theme: initialTheme,
+  themeManualOverride: false,
+  analyzing: null,
+  lowConfidenceQuery: null,
+  toasts: [],
+  commandInputDraft: initialUrlState.query,
+  accuracyAnsweredForTimelineId: null,
+  inferenceSource: 'rules',
 
-  submitIntent: (text: string) => {
-    const {
-      currentSpec,
-      signals,
-      history,
-      timeline,
-      timelineIndex,
-      sessionClicksSaved,
-    } = get();
-    const nextSpec = detectIntent(text, signals, readFeedbackSnapshot());
-    const comparison = getClickComparison(nextSpec.intent);
-    const nextEntry = makeTimelineEntry(text, nextSpec, signals, 0);
-    const slicedTimeline = timeline.slice(0, timelineIndex + 1);
-    const nextTimeline = [...slicedTimeline, nextEntry].slice(-25);
+  setCommandInputDraft: (text: string) => {
+    set({ commandInputDraft: text });
+  },
+
+  markAccuracyAnswered: () => {
+    const { timeline, timelineIndex } = get();
+    const activeId = timeline[timelineIndex]?.id ?? null;
+    set({ accuracyAnsweredForTimelineId: activeId });
+  },
+
+  addToast: (text: string, tone: ToastMessage['tone'] = 'neutral') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    set((state) => ({
+      toasts: [...state.toasts, { id, text, tone }].slice(-4),
+    }));
+    setTimeout(() => {
+      get().dismissToast(id);
+    }, 2800);
+  },
+
+  dismissToast: (id: string) => {
+    set((state) => ({
+      toasts: state.toasts.filter((t) => t.id !== id),
+    }));
+  },
+
+  clearLowConfidence: () => {
+    set({ lowConfidenceQuery: null });
+  },
+
+  submitIntent: (text: string, options?: { instant?: boolean }) => {
+    if (analyzeTimer) {
+      clearTimeout(analyzeTimer);
+      analyzeTimer = null;
+    }
+
+    const requestToken = ++activeSubmitToken;
+    const { signals, a11yMode } = get();
+    const trimmed = text.trim();
+    const fallbackSpec = detectIntent(text, signals, readFeedbackSnapshot());
+    const reducedMotion =
+      Boolean(options?.instant) || a11yMode || signals.accessibility === 'reduced-motion';
+
+    const commitMorph = (specToApply: LayoutSpec, source: InferenceSource) => {
+      if (requestToken !== activeSubmitToken) return;
+      const state = get();
+      const comparison = getClickComparison(specToApply.intent);
+      const nextEntry = makeTimelineEntry(text, specToApply, state.signals, 0);
+      const slicedTimeline = state.timeline.slice(0, state.timelineIndex + 1);
+      const nextTimeline = [...slicedTimeline, nextEntry].slice(-25);
+
+      const isLowConf = Boolean(trimmed) && specToApply.confidence < 0.3;
+
+      set({
+        analyzing: null,
+        currentSpec: specToApply,
+        inferenceSource: source,
+        lastInput: text,
+        commandInputDraft: text,
+        activeStepIndex: 0,
+        activeCategoryFilter: 'all',
+        actionFeedback: null,
+        accuracyAnsweredForTimelineId: null,
+        lowConfidenceQuery: isLowConf ? trimmed : null,
+        sessionClicksSaved: state.sessionClicksSaved + comparison.clicksSaved,
+        history: [state.currentSpec, ...state.history].slice(0, 20),
+        timeline: nextTimeline,
+        timelineIndex: nextTimeline.length - 1,
+      });
+
+      if (trimmed && !isLowConf) {
+        get().addToast(`Morphed to ${specToApply.label}`, 'accent');
+      }
+    };
+
+    if (!trimmed || reducedMotion) {
+      commitMorph(fallbackSpec, 'rules');
+      return fallbackSpec;
+    }
 
     set({
-      currentSpec: nextSpec,
-      lastInput: text,
-      activeStepIndex: 0,
-      activeCategoryFilter: 'all',
-      actionFeedback: null,
-      sessionClicksSaved: sessionClicksSaved + comparison.clicksSaved,
-      history: [currentSpec, ...history].slice(0, 20),
-      timeline: nextTimeline,
-      timelineIndex: nextTimeline.length - 1,
+      analyzing: {
+        active: true,
+        query: trimmed,
+        targetConfidence: fallbackSpec.confidence,
+        targetLabel: fallbackSpec.label,
+      },
+      lowConfidenceQuery: null,
     });
-    return nextSpec;
+
+    const minDelayPromise = new Promise<void>((resolve) => {
+      analyzeTimer = setTimeout(() => {
+        analyzeTimer = null;
+        resolve();
+      }, 320);
+    });
+
+    const aiPromise = fetchAiIntentWithTimeout(trimmed, signals, 3000);
+
+    void Promise.all([aiPromise, minDelayPromise]).then(([aiPayload]) => {
+      if (requestToken !== activeSubmitToken) return;
+
+      if (aiPayload) {
+        const latestSignals = get().signals;
+        const aiSpec = buildLayoutSpecForIntent(
+          aiPayload.intent,
+          aiPayload.confidence,
+          aiPayload.reasons,
+          latestSignals,
+          readFeedbackSnapshot(),
+        );
+        if (aiSpec) {
+          commitMorph(aiSpec, 'ai');
+          return;
+        }
+      }
+
+      commitMorph(fallbackSpec, 'rules');
+    });
+
+    return fallbackSpec;
   },
 
   setSignals: (partial: Partial<ContextSignals>) => {
@@ -189,6 +455,11 @@ export const useMorphStore = create<MorphState>((set, get) => ({
   },
 
   resetSpec: () => {
+    activeSubmitToken += 1;
+    if (analyzeTimer) {
+      clearTimeout(analyzeTimer);
+      analyzeTimer = null;
+    }
     const { signals, currentSpec, history, timeline, timelineIndex } = get();
     const fallback = detectIntent('', signals, readFeedbackSnapshot());
     const nextEntry = makeTimelineEntry('', fallback, signals, 0);
@@ -196,15 +467,21 @@ export const useMorphStore = create<MorphState>((set, get) => ({
     const nextTimeline = [...slicedTimeline, nextEntry].slice(-25);
 
     set({
+      analyzing: null,
+      lowConfidenceQuery: null,
       currentSpec: fallback,
+      inferenceSource: 'rules',
       lastInput: '',
+      commandInputDraft: '',
       activeStepIndex: 0,
       activeCategoryFilter: 'all',
       actionFeedback: null,
+      accuracyAnsweredForTimelineId: null,
       history: [currentSpec, ...history].slice(0, 20),
       timeline: nextTimeline,
       timelineIndex: nextTimeline.length - 1,
     });
+    get().addToast('Reset to Full Dashboard', 'neutral');
   },
 
   setActiveStepIndex: (index: number) => {
@@ -232,7 +509,7 @@ export const useMorphStore = create<MorphState>((set, get) => ({
   },
 
   triggerControl: (controlLabel: string) => {
-    const { nextStep, prevStep } = get();
+    const { nextStep, prevStep, addToast } = get();
     if (controlLabel === 'Next Step') {
       nextStep();
       return;
@@ -242,6 +519,7 @@ export const useMorphStore = create<MorphState>((set, get) => ({
       return;
     }
     set({ actionFeedback: `Executed "${controlLabel}"` });
+    addToast(`Executed "${controlLabel}"`, 'success');
   },
 
   jumpToTimeline: (index: number) => {
@@ -253,22 +531,28 @@ export const useMorphStore = create<MorphState>((set, get) => ({
       currentSpec: target.spec,
       signals: target.signals,
       lastInput: target.query,
+      commandInputDraft: target.query,
       activeStepIndex: target.activeStepIndex,
       actionFeedback: null,
+      lowConfidenceQuery: null,
     });
   },
 
   undoMorph: () => {
-    const { timelineIndex, jumpToTimeline } = get();
+    const { timelineIndex, timeline, jumpToTimeline, addToast } = get();
     if (timelineIndex > 0) {
+      const target = timeline[timelineIndex - 1];
       jumpToTimeline(timelineIndex - 1);
+      addToast(`Undone → ${target.spec.label}`, 'neutral');
     }
   },
 
   redoMorph: () => {
-    const { timelineIndex, timeline, jumpToTimeline } = get();
+    const { timelineIndex, timeline, jumpToTimeline, addToast } = get();
     if (timelineIndex < timeline.length - 1) {
+      const target = timeline[timelineIndex + 1];
       jumpToTimeline(timelineIndex + 1);
+      addToast(`Redone → ${target.spec.label}`, 'neutral');
     }
   },
 
@@ -277,7 +561,7 @@ export const useMorphStore = create<MorphState>((set, get) => ({
   },
 
   toggleA11yMode: () => {
-    const { a11yMode, signals, lastInput } = get();
+    const { a11yMode, signals, lastInput, addToast } = get();
     const nextA11y = !a11yMode;
     const nextSignals: ContextSignals = {
       ...signals,
@@ -290,5 +574,22 @@ export const useMorphStore = create<MorphState>((set, get) => ({
       currentSpec: nextSpec,
       activeStepIndex: 0,
     });
+    addToast(
+      nextA11y ? 'Accessibility Mode enabled' : 'Accessibility Mode disabled',
+      nextA11y ? 'success' : 'neutral',
+    );
+  },
+
+  toggleTheme: () => {
+    set((state) => ({
+      theme: state.theme === 'dark' ? 'light' : 'dark',
+      themeManualOverride: true,
+    }));
+  },
+
+  syncSystemTheme: (theme: 'dark' | 'light') => {
+    if (!get().themeManualOverride) {
+      set({ theme });
+    }
   },
 }));

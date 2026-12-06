@@ -16,6 +16,8 @@ const ACTION_TONE_MAP = {
   not_useful: 'amber',
   layout_up: 'emerald',
   layout_down: 'rose',
+  intent_confirmed: 'emerald',
+  intent_rejected: 'rose',
 } as const;
 
 export function AdaptationLogPanel({ open, onClose }: AdaptationLogPanelProps) {
@@ -65,6 +67,7 @@ export function AdaptationLogPanel({ open, onClose }: AdaptationLogPanelProps) {
                   <button
                     type="button"
                     onClick={onClose}
+                    aria-label="Collapse Adaptation Log"
                     className="rounded p-0.5 text-zinc-500 hover:text-zinc-200"
                     title="Collapse Adaptation Log"
                   >

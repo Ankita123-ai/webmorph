@@ -353,6 +353,53 @@ function applyFeedbackAndRanking(
   };
 }
 
+export function buildLayoutSpecForIntent(
+  intentId: string,
+  confidence: number,
+  reasons: string[],
+  signals: ContextSignals,
+  feedback?: FeedbackSnapshot,
+): LayoutSpec | null {
+  const clampedConfidence = Math.max(0, Math.min(1, Number(confidence.toFixed(2))));
+
+  if (intentId === 'full_dashboard' || clampedConfidence < FALLBACK_CONFIDENCE_THRESHOLD) {
+    const base = applyContextSignals(
+      buildFullDashboardSpec(clampedConfidence, reasons),
+      signals,
+    );
+    return applyFeedbackAndRanking(base, signals, new Set(), new Set(), feedback);
+  }
+
+  const definition = INTENT_DEFINITIONS.find((def) => def.intent === intentId);
+  if (!definition) return null;
+
+  const roleVariation = definition.roleVariations[signals.role];
+  const partitioned = partitionWidgets(roleVariation.flow, roleVariation.secondary);
+
+  const baseSpec: Omit<LayoutSpec, 'scoreBreakdowns'> = {
+    intent: definition.intent,
+    label: definition.label,
+    confidence: clampedConfidence,
+    urgency: roleVariation.urgency ?? definition.baseSpec.urgency,
+    density: roleVariation.density ?? definition.baseSpec.density,
+    flow: partitioned.flow,
+    secondary: partitioned.secondary,
+    hidden: partitioned.hidden,
+    navigation: roleVariation.navigation,
+    controls: roleVariation.controls,
+    reasons: [...reasons, `Role adaptation: ${signals.role} workflow`],
+  };
+
+  const adapted = applyContextSignals(baseSpec, signals);
+  return applyFeedbackAndRanking(
+    adapted,
+    signals,
+    new Set(partitioned.flow),
+    new Set(partitioned.secondary),
+    feedback,
+  );
+}
+
 export function detectIntent(
   text: string,
   signals: ContextSignals,
@@ -365,11 +412,16 @@ export function detectIntent(
     const fallbackReason = normalized
       ? 'No domain keywords matched; falling back to Full Dashboard'
       : 'Empty query; defaulting to Full Dashboard';
-    const base = applyContextSignals(
-      buildFullDashboardSpec(0, [fallbackReason]),
-      signals,
+    return (
+      buildLayoutSpecForIntent('full_dashboard', 0, [fallbackReason], signals, feedback) ??
+      applyFeedbackAndRanking(
+        applyContextSignals(buildFullDashboardSpec(0, [fallbackReason]), signals),
+        signals,
+        new Set(),
+        new Set(),
+        feedback,
+      )
     );
-    return applyFeedbackAndRanking(base, signals, new Set(), new Set(), feedback);
   }
 
   const best = scored[0];
@@ -381,43 +433,41 @@ export function detectIntent(
   }
 
   if (confidence < FALLBACK_CONFIDENCE_THRESHOLD) {
-    const base = applyContextSignals(
-      buildFullDashboardSpec(confidence, [
-        `Confidence ${confidence.toFixed(2)} below ${FALLBACK_CONFIDENCE_THRESHOLD.toFixed(2)} threshold; falling back to Full Dashboard`,
-      ]),
-      signals,
+    return (
+      buildLayoutSpecForIntent(
+        'full_dashboard',
+        confidence,
+        [
+          `Confidence ${confidence.toFixed(2)} below ${FALLBACK_CONFIDENCE_THRESHOLD.toFixed(2)} threshold; falling back to Full Dashboard`,
+        ],
+        signals,
+        feedback,
+      ) ??
+      applyFeedbackAndRanking(
+        applyContextSignals(buildFullDashboardSpec(confidence, []), signals),
+        signals,
+        new Set(),
+        new Set(),
+        feedback,
+      )
     );
-    return applyFeedbackAndRanking(base, signals, new Set(), new Set(), feedback);
   }
 
-  const roleVariation = best.definition.roleVariations[signals.role];
-  const partitioned = partitionWidgets(roleVariation.flow, roleVariation.secondary);
-
-  const reasons = [
-    ...best.matchedKeywords.map((kw) => `Matched '${kw}'`),
-    `Role adaptation: ${signals.role} workflow`,
-  ];
-
-  const baseSpec: Omit<LayoutSpec, 'scoreBreakdowns'> = {
-    intent: best.definition.intent,
-    label: best.definition.label,
-    confidence,
-    urgency: roleVariation.urgency ?? best.definition.baseSpec.urgency,
-    density: roleVariation.density ?? best.definition.baseSpec.density,
-    flow: partitioned.flow,
-    secondary: partitioned.secondary,
-    hidden: partitioned.hidden,
-    navigation: roleVariation.navigation,
-    controls: roleVariation.controls,
-    reasons,
-  };
-
-  const adapted = applyContextSignals(baseSpec, signals);
-  return applyFeedbackAndRanking(
-    adapted,
-    signals,
-    new Set(partitioned.flow),
-    new Set(partitioned.secondary),
-    feedback,
+  const reasons = best.matchedKeywords.map((kw) => `Matched '${kw}'`);
+  return (
+    buildLayoutSpecForIntent(
+      best.definition.intent,
+      confidence,
+      reasons,
+      signals,
+      feedback,
+    ) ??
+    applyFeedbackAndRanking(
+      applyContextSignals(buildFullDashboardSpec(0, []), signals),
+      signals,
+      new Set(),
+      new Set(),
+      feedback,
+    )
   );
 }

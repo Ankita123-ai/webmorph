@@ -9,7 +9,9 @@ export type FeedbackActionType =
   | 'hide'
   | 'not_useful'
   | 'layout_up'
-  | 'layout_down';
+  | 'layout_down'
+  | 'intent_confirmed'
+  | 'intent_rejected';
 
 export interface WidgetFeedbackCounts {
   hide: number;
@@ -48,6 +50,12 @@ interface FeedbackState extends PersistedFeedbackData {
     vote: 'up' | 'down',
     flowIds: string[],
     secondaryIds: string[],
+  ) => void;
+  recordIntentAccuracy: (
+    intent: string,
+    intentLabel: string,
+    correct: boolean,
+    flowIds: string[],
   ) => void;
   resetLearning: () => void;
 }
@@ -288,6 +296,37 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       pinned: state.pinned,
       counts: state.counts,
       layoutVotes: { ...state.layoutVotes, [intent]: vote },
+      adaptationLog: [entry, ...state.adaptationLog].slice(0, 40),
+    };
+
+    saveToStorage(nextData);
+    set(nextData);
+  },
+
+  recordIntentAccuracy: (intent, intentLabel, correct, flowIds) => {
+    const state = get();
+    const delta = correct ? 0.08 : -0.08;
+    const nextIntentAdjustments = { ...(state.adjustments[intent] ?? {}) };
+    for (const id of flowIds) {
+      nextIntentAdjustments[id] = clampWeight((nextIntentAdjustments[id] ?? 0) + delta);
+    }
+
+    const entry: AdaptationLogEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: formatTime(),
+      intent,
+      intentLabel,
+      action: correct ? 'intent_confirmed' : 'intent_rejected',
+      message: correct
+        ? `Confirmed '${intentLabel}' matched your intent (+0.08 to flow widgets).`
+        : `Reported '${intentLabel}' did not match your intent (-0.08 to flow widgets).`,
+    };
+
+    const nextData: PersistedFeedbackData = {
+      adjustments: { ...state.adjustments, [intent]: nextIntentAdjustments },
+      pinned: state.pinned,
+      counts: state.counts,
+      layoutVotes: { ...state.layoutVotes, [intent]: correct ? 'up' : 'down' },
       adaptationLog: [entry, ...state.adaptationLog].slice(0, 40),
     };
 

@@ -31,6 +31,7 @@ export function WidgetShell({
   const currentIntent = useMorphStore((s) => s.currentSpec.intent);
   const currentLabel = useMorphStore((s) => s.currentSpec.label);
   const recomputeWithFeedback = useMorphStore((s) => s.recomputeWithFeedback);
+  const addToast = useMorphStore((s) => s.addToast);
 
   const isPinned = useFeedbackStore(
     (s) => Boolean(s.pinned[currentIntent]?.[entry.id]),
@@ -43,48 +44,73 @@ export function WidgetShell({
     e.stopPropagation();
     pinWidget(currentIntent, currentLabel, entry.id);
     recomputeWithFeedback();
+    addToast(
+      isPinned ? `Unpinned ${entry.title}` : `Pinned ${entry.title} to flow`,
+      isPinned ? 'neutral' : 'accent',
+    );
   };
 
   const handleHide = (e: React.MouseEvent) => {
     e.stopPropagation();
     hideWidget(currentIntent, currentLabel, entry.id);
     recomputeWithFeedback();
+    addToast(`Hidden ${entry.title} for '${currentLabel}'`, 'warning');
   };
 
   const handleNotUseful = (e: React.MouseEvent) => {
     e.stopPropagation();
     markNotUseful(currentIntent, currentLabel, entry.id);
     recomputeWithFeedback();
+    addToast(`Marked ${entry.title} not useful`, 'neutral');
   };
 
   return (
     <article
       data-widget-id={entry.id}
       data-widget-size={size}
-      className={`group flex h-full flex-col justify-between rounded-xl border bg-[#111114] p-4 transition-colors ${
+      className={`wm-card group flex flex-col justify-between p-4 ${className}`}
+      style={
         highlighted
-          ? 'border-[#6366F1]/60 ring-1 ring-[#6366F1]/30'
+          ? {
+              borderColor: 'color-mix(in srgb, var(--accent) 65%, transparent)',
+              boxShadow:
+                '0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), var(--shadow-card)',
+            }
           : isPinned
-            ? 'border-[#6366F1]/40'
-            : 'border-white/[0.08] hover:border-white/[0.15]'
-      } ${className}`}
+            ? {
+                borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
+              }
+            : undefined
+      }
     >
       <header className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           {stepBadge && (
-            <div className="mb-1 inline-flex items-center gap-1 rounded bg-[#6366F1]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#A5B4FC]">
+            <div
+              className="wm-accent-transition mb-1.5 inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
+              style={{
+                backgroundColor: 'color-mix(in srgb, var(--accent) 16%, transparent)',
+                color: 'var(--accent)',
+              }}
+            >
               {stepBadge}
             </div>
           )}
           <div className="flex items-center gap-2">
-            <h2 className="truncate text-[13px] font-medium tracking-tight text-zinc-100">
+            <h2 className="truncate text-[13px] font-semibold tracking-tight text-[var(--text)]">
               {entry.title}
             </h2>
-            <span className="hidden rounded border border-white/[0.06] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 sm:inline-block">
-              w:{entry.baseWeight.toFixed(2)}
+            <span
+              className="hidden rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)] tabular-nums sm:inline-block"
+              style={{
+                borderColor: 'var(--border)',
+                backgroundColor: 'var(--bg)',
+              }}
+            >
+              {entry.baseWeight.toFixed(2)}
             </span>
           </div>
-          <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+          <p className="mt-0.5 truncate text-[11px] text-[var(--muted)]">
             {entry.subtitle}
           </p>
         </div>
@@ -92,20 +118,31 @@ export function WidgetShell({
         <div className="flex shrink-0 items-center gap-1">
           {/* Feedback Controls: Pin, Hide, Not useful */}
           <div
-            className="flex items-center rounded-md border border-white/[0.08] bg-[#09090B]/70 p-0.5"
+            data-tour="feedback-controls"
+            className="flex items-center rounded-[8px] border p-0.5"
+            style={{
+              borderColor: 'var(--border)',
+              backgroundColor: 'var(--bg)',
+            }}
             role="group"
             aria-label={`${entry.title} feedback`}
           >
             <button
               type="button"
               onClick={handlePin}
+              aria-label={isPinned ? `Unpin ${entry.title}` : `Pin ${entry.title}`}
               title={isPinned ? 'Unpin widget' : 'Pin to primary flow (+0.65)'}
               aria-pressed={isPinned}
-              className={`inline-flex h-5 items-center gap-0.5 rounded px-1 text-[10px] font-medium transition-colors ${
+              className="inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1 text-[10px] font-medium transition-colors hover:text-[var(--text)]"
+              style={
                 isPinned
-                  ? 'bg-[#6366F1]/25 text-[#A5B4FC]'
-                  : 'text-zinc-500 hover:text-zinc-200'
-              }`}
+                  ? {
+                      backgroundColor:
+                        'color-mix(in srgb, var(--accent) 20%, transparent)',
+                      color: 'var(--accent)',
+                    }
+                  : { color: 'var(--muted)' }
+              }
             >
               <Pin className="h-3 w-3" />
               <span className="hidden sm:inline">{isPinned ? 'Pinned' : 'Pin'}</span>
@@ -114,8 +151,9 @@ export function WidgetShell({
             <button
               type="button"
               onClick={handleHide}
+              aria-label={`Hide ${entry.title}`}
               title="Hide for this intent (-0.45)"
-              className="inline-flex h-5 items-center gap-0.5 rounded px-1 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
+              className="inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1 text-[10px] font-medium text-[var(--muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-400"
             >
               <EyeOff className="h-3 w-3" />
               <span className="hidden sm:inline">Hide</span>
@@ -124,8 +162,9 @@ export function WidgetShell({
             <button
               type="button"
               onClick={handleNotUseful}
+              aria-label={`Mark ${entry.title} not useful`}
               title="Not useful (-0.20)"
-              className="inline-flex h-5 items-center gap-0.5 rounded px-1 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-amber-500/10 hover:text-amber-300"
+              className="inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1 text-[10px] font-medium text-[var(--muted)] transition-colors hover:bg-amber-500/10 hover:text-amber-400"
             >
               <MinusCircle className="h-3 w-3" />
               <span className="hidden md:inline">Not useful</span>
@@ -134,7 +173,11 @@ export function WidgetShell({
 
           {onSizeChange && (
             <div
-              className="flex items-center rounded-md border border-white/[0.08] bg-[#09090B]/70 p-0.5"
+              className="flex items-center rounded-[8px] border p-0.5"
+              style={{
+                borderColor: 'var(--border)',
+                backgroundColor: 'var(--bg)',
+              }}
               role="group"
               aria-label={`${entry.title} size`}
             >
@@ -150,11 +193,16 @@ export function WidgetShell({
                       e.stopPropagation();
                       onSizeChange(entry.id, s);
                     }}
-                    className={`flex h-5 w-5 items-center justify-center rounded transition-colors ${
+                    className="flex h-5 w-5 items-center justify-center rounded-[6px] transition-colors"
+                    style={
                       active
-                        ? 'bg-[#6366F1]/20 text-[#A5B4FC]'
-                        : 'text-zinc-500 hover:text-zinc-300'
-                    }`}
+                        ? {
+                            backgroundColor:
+                              'color-mix(in srgb, var(--accent) 20%, transparent)',
+                            color: 'var(--accent)',
+                          }
+                        : { color: 'var(--muted)' }
+                    }
                   >
                     <Icon className="h-3 w-3" />
                   </button>
@@ -165,22 +213,29 @@ export function WidgetShell({
         </div>
       </header>
 
-      <div className="flex-1">
+      <div className="flex-1 tabular-nums">
         <WidgetComponent size={size} />
       </div>
 
-      <footer className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.05] pt-2">
+      <footer
+        className="mt-3 flex items-center justify-between gap-2 border-t pt-2"
+        style={{ borderColor: 'var(--border)' }}
+      >
         <div className="flex flex-wrap items-center gap-1">
           {entry.tags.slice(0, size === 'compact' ? 2 : 3).map((tag) => (
             <span
               key={tag}
-              className="rounded bg-white/[0.03] px-1.5 py-0.5 text-[10px] text-zinc-500"
+              className="rounded-[6px] border px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)]"
+              style={{
+                borderColor: 'var(--border)',
+                backgroundColor: 'var(--bg)',
+              }}
             >
               #{tag}
             </span>
           ))}
         </div>
-        <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-600">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)] tabular-nums">
           {size}
         </span>
       </footer>

@@ -4,61 +4,33 @@
 
 **WebMorph** is an adaptive payments-operations dashboard built with React 19, TypeScript, Vite, Tailwind CSS v4, Recharts, Zustand, Framer Motion, and Lucide icons.
 
-- **Step 1 (Complete):** Dark-mode design system, 20 realistic payments-ops widgets, `WIDGET_REGISTRY`, and baseline Full Dashboard grid.
+- **Step 1 (Complete):** 20 payments-ops widgets, `WIDGET_REGISTRY`, and baseline Full Dashboard grid.
 - **Step 2 (Complete):** Rule-based intent inference engine (`src/engine/`), `ContextSignals` adaptation, and Zustand state store (`src/store/morphStore.ts`).
 - **Step 3 (Complete):** Adaptive app shell and Framer Motion layout-morphing renderer (`TopCommandBar`, `MorphSidebar`, `ControlsBar`, `MorphRenderer`, `WhyThisLayoutPanel`, `DeveloperDrawer`).
 - **Step 4 (Complete):** Per-widget (`Pin`, `Hide`, `Not useful`) and whole-layout (`ThumbsUp`/`ThumbsDown`) user feedback loop (`src/store/feedbackStore.ts`), persisted in `localStorage`, integrated into widget ranking (`finalScore = baseWeight + intentMatch + urgencyBoost + userFeedback`), plus `AdaptationLogPanel`, score breakdown table, and `"Reset learning"`.
-- **Step 5 (Complete):** Standout features:
-  1. **7-Factor Context Signals Panel** (`ContextSignalsPanel.tsx`) with live `window.resize` screen-space tracking and per-signal impact indicators.
-  2. **Clicks Saved Counter** (`intentMetadata.ts`, `ClicksSavedBanner.tsx`) with static vs. WebMorph step-by-step comparison and running session total.
-  3. **Morph Timeline with Undo/Redo** (`MorphTimeline.tsx`, `Ctrl+Z` / `Ctrl+Shift+Z`, clickable layout history).
-  4. **Before/After Compare** (`BeforeAfterCompare.tsx`) showing the 20-widget static dashboard side by side with the morphed workflow.
-  5. **Accessibility Mode** (`wm-a11y` CSS + `TopCommandBar` toggle + `MorphSidebar` arrow-key navigation): large text, high contrast, single-column layout, instant transitions, and visible focus outlines.
-  6. **Next-Intent Suggestions** (`NextIntentBar.tsx`) recommending 2–3 follow-up workflows after each morph.
+- **Step 5 (Complete):** 7-Factor Context Signals Panel (with live `window.resize` screen-space tracking), Clicks Saved Counter, Morph Timeline with Undo/Redo (`Ctrl+Z` / `Ctrl+Shift+Z`), Before/After Compare, Accessibility Mode (with keyboard step navigation), and Next-Intent Suggestions.
+- **Step 6A (Complete):** Visual design overhaul with CSS tokens (`#0B0D12` bg, `#12151C` surface, `#1F2430` border, `#E6E8EE` text, `#8B93A7` muted), Google Fonts (`Inter` + `JetBrains Mono`), 300ms intent accent theming (`--accent`) + header radial glow, dense gap-free masonry Full Dashboard grid, and Light/Dark theme toggle respecting `prefers-color-scheme`.
+- **Step 6B (Complete):** First-visit 4-step Guided Tour (`OnboardingTour.tsx`), full fuzzy-search `Ctrl+K` Command Palette (`CommandPalette.tsx`), `?` Keyboard Shortcuts overlay (`ShortcutsModal.tsx`), `"Analyzing intent..."` meter (`AnalyzingBanner.tsx`), `aria-live` action toasts (`ToastContainer.tsx`), friendly low-confidence banner (`LowConfidenceBanner.tsx`), mobile sticky Back/Next nav (`MobileStickyNav.tsx`), and responsive pass (`360px`, `768px`, `1280px`).
+- **Step 6C (Complete):** Presenter Mode (`PresenterMode.tsx`), Voice Input (`TopCommandBar.tsx`), Personas (`Ops Engineer`, `Executive`, `Support Agent`), Intent Confidence & `"Did we get it right?"` prompt (`ConfidenceVerifyBanner.tsx`), Live Metrics Strip (`MetricsStrip.tsx`), and Share Layout URL encoding/restoration (`ControlsBar.tsx`, `morphStore.ts`).
+- **Step 6D (Complete):** Real Gemini AI intent inference with safe rule-engine fallback:
+  - **`api/intent.ts`**: Vercel Web Standard `POST(request: Request)` serverless handler that reads `{ text, signals }`, calls the Gemini REST API (`generateContent` with `responseMimeType: 'application/json'`) using `process.env.GEMINI_API_KEY` and `process.env.GEMINI_MODEL`, manually validates `{ intent, confidence, reasons }`, and returns `400`/`500`/`502` on invalid input/output without ever logging or returning the API key.
+  - **Client Timeout & Fallback (`src/store/morphStore.ts`, `src/engine/ruleEngine.ts`)**: `submitIntent` calls `/api/intent` with a 3-second `AbortController` timeout. When valid, `buildLayoutSpecForIntent()` combines the AI-chosen `intent`, `confidence`, and `reasons` with the rule-engine layout builder (`applyContextSignals` + `applyFeedbackAndRanking`). On failure, timeout, or unknown intent, it silently falls back to `detectIntent()`.
+  - **Source Badge (`src/components/TopCommandBar.tsx`)**: Displays `"AI"` when Gemini answered or `"Rules (offline)"` otherwise.
 
 ---
 
-## Configuration & Styling
+## Environment Variables (`.env.example`)
 
-- **`vite.config.ts`**: `@tailwindcss/vite` + `@vitejs/plugin-react` + `resolve.alias` mapping `'react-is'` to `src/shims/react-is.ts` for offline Recharts compatibility.
-- **`src/shims/react-is.ts`**: Minimal React 19 `isFragment` shim.
-- **`index.html` & `src/index.css`**: Dark-mode `#09090B` canvas, `#111114` surface, `rgba(255,255,255,0.08)` borders, Indigo (`#6366F1`) and Emerald (`#10B981`) accents, `Inter` font stack, `tabular-nums`, `:focus-visible` outlines, and `.wm-a11y` / `.wm-a11y-root` large-text & high-contrast rules.
+Copy `.env.example` to `.env.local` (for `vercel dev`) or set these in Vercel Project Settings:
 
----
-
-## Architecture & File Map
-
-### Widget Registry & Widgets
-- **`src/types/widget.ts`**: `WidgetSize`, `WidgetCategory`, `WidgetProps`, `WidgetRegistryEntry`.
-- **`src/data/mockPaymentsData.ts`**: Coherent mock telemetry for all 20 widgets.
-- **`src/registry/widgetRegistry.ts`**: Exports `WIDGET_REGISTRY` (20 entries), `WIDGET_REGISTRY_MAP`, and `getWidgetById(id)`.
-- **`src/components/widgets/*.tsx`**: 20 operational widgets, each adapting to `compact`, `standard`, and `expanded` sizes.
-- **`src/components/ui/`**: `Badge.tsx`, `MetricHeader.tsx`, `ProgressBar.tsx`, `ChartTooltip.tsx`, and `WidgetShell.tsx` (with `Pin`, `Hide`, and `Not useful` feedback buttons).
-
-### Intent Engine, Metadata & Stores
-- **`src/engine/types.ts`**: `LayoutSpec`, `ContextSignals` (`device`, `urgency`, `accessibility`, `role`, `screenWidth`, `screenSpace`), `ScreenSpaceTier`, `WidgetScoreBreakdown`, `classifyScreenSpace()`, and plain TypeScript runtime type guards.
-- **`src/engine/intents.ts`**: 6 intents (`investigate_failures`, `review_revenue`, `fraud_response`, `process_refunds`, `settlement_check`, `executive_summary`) with `keywords[]`, `baseSpec`, and per-role variations (`ops-engineer`, `executive`, `support-agent`), using `partitionWidgets()` over verified `WIDGET_REGISTRY` IDs.
-- **`src/engine/intentMetadata.ts`**: `CLICK_COMPARISONS`, `getClickComparison()`, and `NEXT_INTENT_SUGGESTIONS` powering the Clicks Saved counter and Next-Intent suggestions.
-- **`src/engine/ruleEngine.ts`**: `detectIntent(text, signals, feedback?) -> LayoutSpec` with phrase/keyword scoring, `< 0.3` fallback to `full_dashboard`, `ContextSignals` (including `screenSpace`) adaptations, and `finalScore = baseWeight + intentMatch + urgencyBoost + userFeedback` ranking.
-- **`src/store/feedbackStore.ts`**: Zustand store (`useFeedbackStore`) persisting per-widget, per-intent `adjustments`, `pinned`, `counts`, `layoutVotes`, and `adaptationLog` to `localStorage` (`webmorph_feedback_v1`) in `try/catch`.
-- **`src/store/morphStore.ts`**: Zustand store (`useMorphStore`) holding `currentSpec`, `signals`, `history[]`, `timeline[]`, `timelineIndex`, `sessionClicksSaved`, `compareMode`, `a11yMode`, `activeStepIndex`, `activeCategoryFilter`, `actionFeedback`, plus `updateScreenWidth`, `jumpToTimeline`, `undoMorph`, `redoMorph`, `toggleCompareMode`, and `toggleA11yMode`.
-
-### Adaptive Shell & Standout Feature Components
-- **`src/App.tsx`**: Listens to `window.resize` (`updateScreenWidth`), syncs `wm-a11y` class on `<html>`, and composes the shell.
-- **`src/components/TopCommandBar.tsx`**: Sticky top bar with inline command input + `Ctrl+K` / `Cmd+K` focus & suggestions dropdown, example chips, **Accessibility Mode** toggle, **"Full Dashboard"** reset button, and quick `ContextSignals` selectors.
-- **`src/components/ControlsBar.tsx`**: Renders `spec.controls`, **Context Signals (7)** toggle, **Before / After** toggle, whole-layout Thumbs Up/Down, **Why this layout?**, **Adaptation Log**, **Reset learning**, and **Developer** drawer toggle.
-- **`src/components/ContextSignalsPanel.tsx`**: Displays all 7 factors (Task, Device, Screen Space, History, Urgency, Stage & Role, Accessibility) with current values, live influence explanations, and impact meters.
-- **`src/components/ClicksSavedBanner.tsx`**: Displays `"Static: X clicks / WebMorph: Y clicks, Z% faster"`, running session total, and an expandable side-by-side step comparison list.
-- **`src/components/MorphTimeline.tsx`**: Horizontal morph history strip with clickable layout entries, **Undo / Redo** buttons, and `Ctrl+Z` / `Ctrl+Shift+Z` shortcuts.
-- **`src/components/BeforeAfterCompare.tsx`**: Side-by-side comparison of the 20-widget static dashboard vs. the current morphed layout.
-- **`src/components/MorphSidebar.tsx`**: Dynamic `spec.navigation` step list with progress bar, `aria-current="step"`, and `ArrowUp` / `ArrowDown` / `Home` / `End` keyboard navigation.
-- **`src/components/MorphRenderer.tsx`**: Framer Motion `<MotionConfig>` + `<LayoutGroup>` + `<AnimatePresence mode="popLayout">` renderer supporting `a11yMode` (1-column, expanded, instant transitions) and mobile 1-step Back/Next stepper, followed by `NextIntentBar`.
-- **`src/components/NextIntentBar.tsx`**: Renders 2–3 next-intent suggestion chips after each morph.
-- **`src/components/WhyThisLayoutPanel.tsx`**, **`AdaptationLogPanel.tsx`**, **`DeveloperDrawer.tsx`**: Explainability, plain-English adaptation log, and raw JSON inspection.
+| Variable | Description | Default |
+|---|---|---|
+| `GEMINI_API_KEY` | Google Gemini API key used server-side by `api/intent.ts` (never exposed to the client or returned in responses) | *(required for AI mode)* |
+| `GEMINI_MODEL` | Gemini model ID for `generateContent` | `gemini-2.5-flash` |
 
 ---
 
 ## Verification Status
 
-- `npm run build` (`tsc -b && vite build`): Passed with 0 errors.
-- `npm run lint` (`oxlint`): Passed with 0 warnings and 0 errors across 50 files.
+- `npm run build` (`tsc -b && vite build`): Verified cleanly after Step 6D edits.
+- `npm run lint` (`oxlint`): Verified cleanly with 0 warnings and 0 errors.

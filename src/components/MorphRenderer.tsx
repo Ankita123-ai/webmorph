@@ -2,16 +2,10 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'framer-motio
 import { ArrowDown, ArrowLeft, ArrowRight, EyeOff } from 'lucide-react';
 import { WIDGET_REGISTRY, getWidgetById } from '../registry/widgetRegistry';
 import { useMorphStore } from '../store/morphStore';
-import type { WidgetSize } from '../types/widget';
+import type { WidgetRegistryEntry, WidgetSize } from '../types/widget';
 import { NextIntentBar } from './NextIntentBar';
 import { Badge } from './ui/Badge';
 import { WidgetShell } from './ui/WidgetShell';
-
-const WIDGET_SPAN_CLASSES: Record<WidgetSize, string> = {
-  compact: 'col-span-12 md:col-span-6 xl:col-span-3',
-  standard: 'col-span-12 md:col-span-6 xl:col-span-4',
-  expanded: 'col-span-12 xl:col-span-8',
-};
 
 const SPRING_TRANSITION = {
   type: 'spring' as const,
@@ -57,6 +51,17 @@ function getSecondaryWidgetSize(
   return resolveSupportedSize(supportedSizes, 'compact');
 }
 
+function distributeMasonryColumns(
+  entries: WidgetRegistryEntry[],
+  columnCount: number,
+): WidgetRegistryEntry[][] {
+  const cols: WidgetRegistryEntry[][] = Array.from({ length: columnCount }, () => []);
+  entries.forEach((entry, idx) => {
+    cols[idx % columnCount].push(entry);
+  });
+  return cols;
+}
+
 export function MorphRenderer() {
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const signals = useMorphStore((s) => s.signals);
@@ -88,6 +93,17 @@ export function MorphRenderer() {
       )
     : flowEntries;
 
+  const masonryColumnCount = singleColumn
+    ? 1
+    : signals.screenSpace === 'medium'
+      ? 2
+      : 3;
+
+  const masonryColumns = distributeMasonryColumns(
+    visibleFullDashboardEntries,
+    masonryColumnCount,
+  );
+
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <LayoutGroup>
@@ -96,10 +112,10 @@ export function MorphRenderer() {
             <div>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-zinc-200">
+                  <span className="text-xs font-semibold text-[var(--text)]">
                     Full Dashboard
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                  <span className="font-mono text-[11px] text-[var(--muted)] tabular-nums">
                     {visibleFullDashboardEntries.length}/{WIDGET_REGISTRY.length} widgets
                   </span>
                 </div>
@@ -110,56 +126,70 @@ export function MorphRenderer() {
                 </div>
               </div>
 
+              {/* Dense Masonry Grid: zero empty vertical gaps */}
               <div
                 className={
                   singleColumn
                     ? 'mx-auto flex max-w-3xl flex-col gap-4'
-                    : 'grid grid-cols-12 gap-4'
+                    : masonryColumnCount === 2
+                      ? 'grid grid-cols-2 items-start gap-4'
+                      : 'grid grid-cols-3 items-start gap-4'
                 }
               >
-                <AnimatePresence mode="popLayout">
-                  {visibleFullDashboardEntries.map((entry) => {
-                    const resolvedSize: WidgetSize = a11yMode
-                      ? resolveSupportedSize(entry.supportedSizes, 'expanded')
-                      : isMobile
-                        ? resolveSupportedSize(entry.supportedSizes, 'compact')
-                        : signals.accessibility === 'low-vision'
+                {masonryColumns.map((colEntries, colIdx) => (
+                  <div key={`masonry-col-${colIdx}`} className="flex flex-col gap-4">
+                    <AnimatePresence mode="popLayout">
+                      {colEntries.map((entry) => {
+                        const resolvedSize: WidgetSize = a11yMode
                           ? resolveSupportedSize(entry.supportedSizes, 'expanded')
-                          : resolveSupportedSize(entry.supportedSizes, entry.defaultSize);
+                          : isMobile
+                            ? resolveSupportedSize(entry.supportedSizes, 'compact')
+                            : signals.accessibility === 'low-vision'
+                              ? resolveSupportedSize(entry.supportedSizes, 'expanded')
+                              : resolveSupportedSize(
+                                  entry.supportedSizes,
+                                  entry.id === 'revenue-trend' ? 'standard' : entry.defaultSize,
+                                );
 
-                    const spanClass = singleColumn
-                      ? 'w-full'
-                      : WIDGET_SPAN_CLASSES[resolvedSize];
-
-                    return (
-                      <motion.div
-                        key={entry.id}
-                        layout
-                        layoutId={`wm-widget-${entry.id}`}
-                        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.92, y: -8 }}
-                        transition={transition}
-                        className={spanClass}
-                      >
-                        <WidgetShell entry={entry} size={resolvedSize} />
-                      </motion.div>
-                    );
-                  })}
-                </AnimatePresence>
+                        return (
+                          <motion.div
+                            key={entry.id}
+                            layout
+                            layoutId={`wm-widget-${entry.id}`}
+                            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.92, y: -8 }}
+                            transition={transition}
+                          >
+                            <WidgetShell entry={entry} size={resolvedSize} />
+                          </motion.div>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </div>
+                ))}
               </div>
 
               {secondaryEntries.length > 0 && (
-                <div className="mt-6 space-y-3 border-t border-white/[0.08] pt-4">
+                <div
+                  className="mt-6 space-y-3 border-t pt-4"
+                  style={{ borderColor: 'var(--border)' }}
+                >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-zinc-400">
+                    <span className="text-xs font-medium text-[var(--muted)]">
                       Deprioritized ({secondaryEntries.length})
                     </span>
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-[var(--muted)]">
                       Hide once more to remove from view
                     </span>
                   </div>
-                  <div className={singleColumn ? 'flex flex-col gap-3' : 'grid grid-cols-12 gap-4'}>
+                  <div
+                    className={
+                      singleColumn
+                        ? 'flex flex-col gap-3'
+                        : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4'
+                    }
+                  >
                     <AnimatePresence mode="popLayout">
                       {secondaryEntries.map((entry) => (
                         <motion.div
@@ -170,7 +200,6 @@ export function MorphRenderer() {
                           animate={{ opacity: 0.85, scale: 1 }}
                           exit={{ opacity: 0, scale: 0.92 }}
                           transition={transition}
-                          className={singleColumn ? 'w-full' : WIDGET_SPAN_CLASSES.compact}
                         >
                           <WidgetShell
                             entry={entry}
@@ -186,22 +215,26 @@ export function MorphRenderer() {
           ) : isMobile ? (
             /* Mobile Signal: One step at a time with Next / Back controls */
             <div className="mx-auto flex max-w-md flex-col gap-4">
-              <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#111114] px-3 py-2.5">
+              <div className="wm-card flex items-center justify-between px-3 py-2.5">
                 <button
                   type="button"
                   onClick={prevStep}
                   disabled={activeStepIndex <= 0}
-                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#09090B] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.16] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-[8px] border bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{ borderColor: 'var(--border)' }}
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back
                 </button>
 
                 <div className="text-center">
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-[#A5B4FC] tabular-nums">
+                  <div
+                    className="font-mono text-[10px] font-semibold uppercase tracking-wider tabular-nums"
+                    style={{ color: 'var(--accent)' }}
+                  >
                     Step {activeStepIndex + 1} of {Math.max(1, flowEntries.length)}
                   </div>
-                  <div className="text-xs font-medium text-zinc-200">
+                  <div className="text-xs font-medium text-[var(--text)]">
                     {currentSpec.navigation[activeStepIndex] ?? 'Step'}
                   </div>
                 </div>
@@ -210,7 +243,8 @@ export function MorphRenderer() {
                   type="button"
                   onClick={nextStep}
                   disabled={activeStepIndex >= flowEntries.length - 1}
-                  className="inline-flex items-center gap-1 rounded-md bg-[#6366F1] px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-[#5558E6] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="wm-accent-transition inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{ backgroundColor: 'var(--accent)' }}
                 >
                   Next
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -245,8 +279,11 @@ export function MorphRenderer() {
               </AnimatePresence>
 
               {secondaryEntries.length > 0 && (
-                <div className="space-y-2 border-t border-white/[0.08] pt-3">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                <div
+                  className="space-y-2 border-t pt-3"
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
                     Supporting Context ({secondaryEntries.length})
                   </div>
                   <AnimatePresence mode="popLayout">
@@ -275,12 +312,22 @@ export function MorphRenderer() {
           ) : (
             /* Desktop & Tablet Morphed Workflow + Secondary Side Rail (or 1-col in A11y Mode) */
             <div>
-              <div className={a11yMode ? 'mx-auto flex max-w-3xl flex-col gap-6' : 'grid grid-cols-12 items-start gap-6'}>
+              <div
+                className={
+                  a11yMode
+                    ? 'mx-auto flex max-w-3xl flex-col gap-6'
+                    : 'grid grid-cols-12 items-start gap-6'
+                }
+              >
                 {/* Primary Ordered Step-by-Step Workflow */}
-                <div className={a11yMode ? 'w-full space-y-2' : 'col-span-12 space-y-2 xl:col-span-8'}>
+                <div
+                  className={
+                    a11yMode ? 'w-full space-y-2' : 'col-span-12 space-y-2 xl:col-span-8'
+                  }
+                >
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
                         Guided Workflow
                       </h2>
                       <Badge tone="indigo">{currentSpec.intent}</Badge>
@@ -288,10 +335,13 @@ export function MorphRenderer() {
                         urgency: {currentSpec.urgency}
                       </Badge>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                    <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
                       <span>density: {currentSpec.density}</span>
                       {currentSpec.hidden.length > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded border border-white/[0.06] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                        <span
+                          className="inline-flex items-center gap-1 rounded-[6px] border bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--muted)]"
+                          style={{ borderColor: 'var(--border)' }}
+                        >
                           <EyeOff className="h-3 w-3" />
                           {currentSpec.hidden.length} hidden
                         </span>
@@ -331,8 +381,17 @@ export function MorphRenderer() {
 
                           {idx < flowEntries.length - 1 && (
                             <div className="flex items-center justify-center py-2">
-                              <div className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#111114] px-3 py-1 text-[10px] font-medium text-zinc-400">
-                                <ArrowDown className="h-3 w-3 text-[#6366F1]" />
+                              <div
+                                className="wm-accent-transition flex items-center gap-2 rounded-full border bg-[var(--surface)] px-3 py-1 text-[10px] font-medium text-[var(--muted)]"
+                                style={{
+                                  borderColor:
+                                    'color-mix(in srgb, var(--accent) 35%, var(--border))',
+                                }}
+                              >
+                                <ArrowDown
+                                  className="wm-accent-transition h-3 w-3"
+                                  style={{ color: 'var(--accent)' }}
+                                />
                                 <span>
                                   Next: {nextStepLabel ?? `Step 0${idx + 2}`}
                                 </span>
@@ -348,19 +407,24 @@ export function MorphRenderer() {
                 {/* Secondary Side Rail */}
                 <aside
                   aria-label="Secondary Supporting Widgets"
-                  className={a11yMode ? 'w-full space-y-3' : 'col-span-12 space-y-3 xl:col-span-4'}
+                  className={
+                    a11yMode ? 'w-full space-y-3' : 'col-span-12 space-y-3 xl:col-span-4'
+                  }
                 >
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
                       Supporting Context
                     </h2>
-                    <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                    <span className="font-mono text-[11px] text-[var(--muted)] tabular-nums">
                       {secondaryEntries.length} widgets
                     </span>
                   </div>
 
                   {secondaryEntries.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#111114]/50 p-4 text-xs text-zinc-500">
+                    <div
+                      className="rounded-[12px] border border-dashed bg-[var(--surface)] p-4 text-xs text-[var(--muted)]"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
                       No secondary widgets active for the current context signals.
                     </div>
                   ) : (

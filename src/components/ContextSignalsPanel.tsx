@@ -104,6 +104,7 @@ export function ContextSignalsPanel({ open, onClose }: ContextSignalsPanelProps)
           <button
             type="button"
             onClick={onClose}
+            aria-label="Collapse Context Signals panel"
             className="rounded p-1 text-zinc-500 transition-colors hover:text-zinc-200"
             title="Collapse Context Signals"
           >

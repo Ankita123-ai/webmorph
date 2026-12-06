@@ -50,6 +50,7 @@ export function MorphTimeline() {
             type="button"
             onClick={undoMorph}
             disabled={!canUndo}
+            aria-label="Undo morph"
             title="Undo morph (Ctrl+Z)"
             className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#111114] px-2 py-0.5 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
           >
@@ -60,6 +61,7 @@ export function MorphTimeline() {
             type="button"
             onClick={redoMorph}
             disabled={!canRedo}
+            aria-label="Redo morph"
             title="Redo morph (Ctrl+Shift+Z)"
             className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#111114] px-2 py-0.5 text-[11px] font-medium text-zinc-300 transition-colors hover:border-white/[0.18] hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
           >

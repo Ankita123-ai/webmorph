@@ -16,6 +16,12 @@ const TIER_TONE = {
   hidden: 'rose',
 } as const;
 
+const PERSONA_LABEL: Record<string, string> = {
+  'ops-engineer': 'Ops Engineer',
+  executive: 'Executive',
+  'support-agent': 'Support Agent',
+};
+
 export function WhyThisLayoutPanel({ open, onClose }: WhyThisLayoutPanelProps) {
   const currentSpec = useMorphStore((s) => s.currentSpec);
   const signals = useMorphStore((s) => s.signals);
@@ -61,6 +67,9 @@ export function WhyThisLayoutPanel({ open, onClose }: WhyThisLayoutPanelProps) {
                   />
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
+                  <Badge tone="indigo">
+                    persona: {PERSONA_LABEL[signals.role] ?? signals.role}
+                  </Badge>
                   <Badge tone={currentSpec.urgency === 'high' ? 'rose' : 'neutral'}>
                     urgency: {currentSpec.urgency}
                   </Badge>
@@ -94,6 +103,7 @@ export function WhyThisLayoutPanel({ open, onClose }: WhyThisLayoutPanelProps) {
                     <button
                       type="button"
                       onClick={onClose}
+                      aria-label="Collapse Why this layout panel"
                       className="rounded p-0.5 text-zinc-500 hover:text-zinc-200"
                       title="Collapse panel"
                     >
@@ -114,8 +124,16 @@ export function WhyThisLayoutPanel({ open, onClose }: WhyThisLayoutPanelProps) {
                       <dd className="font-mono text-zinc-200">{signals.accessibility}</dd>
                     </div>
                     <div className="rounded bg-white/[0.03] px-2 py-1">
-                      <dt className="text-[10px] text-zinc-500">Role</dt>
-                      <dd className="font-mono text-zinc-200">{signals.role}</dd>
+                      <dt className="text-[10px] text-zinc-500">Persona</dt>
+                      <dd className="font-mono text-zinc-200">
+                        {PERSONA_LABEL[signals.role] ?? signals.role}
+                      </dd>
+                    </div>
+                    <div className="col-span-2 rounded bg-white/[0.03] px-2 py-1">
+                      <dt className="text-[10px] text-zinc-500">Screen Space</dt>
+                      <dd className="font-mono text-zinc-200">
+                        {signals.screenWidth}px · {signals.screenSpace}
+                      </dd>
                     </div>
                   </dl>
                 </div>

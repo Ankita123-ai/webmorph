@@ -11,7 +11,6 @@ import {
 import { WIDGET_REGISTRY, getWidgetById } from '../registry/widgetRegistry';
 import { useMorphStore } from '../store/morphStore';
 import type { WidgetCategory } from '../types/widget';
-import { ProgressBar } from './ui/ProgressBar';
 
 const FULL_DASHBOARD_SECTIONS: {
   id: WidgetCategory | 'all';
@@ -70,9 +69,10 @@ export function MorphSidebar() {
     return (
       <aside
         aria-label="Dashboard Sections"
-        className="w-full shrink-0 border-b border-white/[0.08] bg-[#0B0B0E] p-3 lg:w-60 lg:border-b-0 lg:border-r"
+        className="w-full shrink-0 border-b bg-[var(--bg)] p-3 lg:w-60 lg:border-b-0 lg:border-r"
+        style={{ borderColor: 'var(--border)' }}
       >
-        <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+        <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
           Sections
         </div>
         <nav className="flex flex-wrap gap-1 lg:flex-col">
@@ -89,17 +89,22 @@ export function MorphSidebar() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setCategoryFilter(sec.id)}
-                className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                className="wm-accent-transition flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-xs font-medium"
+                style={
                   active
-                    ? 'bg-[#6366F1]/15 font-medium text-[#A5B4FC]'
-                    : 'text-zinc-400 hover:bg-white/[0.03] hover:text-zinc-200'
-                }`}
+                    ? {
+                        backgroundColor:
+                          'color-mix(in srgb, var(--accent) 16%, transparent)',
+                        color: 'var(--accent)',
+                      }
+                    : { color: 'var(--muted)' }
+                }
               >
                 <span className="flex items-center gap-2">
                   <Icon className="h-3.5 w-3.5" />
                   {sec.label}
                 </span>
-                <span className="font-mono text-[10px] text-zinc-500 tabular-nums">
+                <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
                   {count}
                 </span>
               </button>
@@ -116,18 +121,31 @@ export function MorphSidebar() {
   return (
     <aside
       aria-label="Workflow Navigation"
-      className="w-full shrink-0 border-b border-white/[0.08] bg-[#0B0B0E] p-4 lg:w-64 lg:border-b-0 lg:border-r"
+      className="w-full shrink-0 border-b bg-[var(--bg)] p-4 lg:w-64 lg:border-b-0 lg:border-r"
+      style={{ borderColor: 'var(--border)' }}
     >
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
           Workflow Steps
         </span>
-        <span className="font-mono text-[11px] text-[#A5B4FC] tabular-nums">
+        <span
+          className="wm-accent-transition font-mono text-[11px] font-semibold tabular-nums"
+          style={{ color: 'var(--accent)' }}
+        >
           {activeStepIndex + 1} / {totalSteps}
         </span>
       </div>
 
-      <ProgressBar percent={progressPct} tone="indigo" className="mb-4" />
+      {/* Intent-tinted progress bar */}
+      <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+        <div
+          className="wm-accent-transition h-full rounded-full"
+          style={{
+            width: `${progressPct}%`,
+            backgroundColor: 'var(--accent)',
+          }}
+        />
+      </div>
 
       <nav className="flex flex-col gap-1.5" aria-label="Workflow steps keyboard navigation">
         {currentSpec.flow.map((widgetId, idx) => {
@@ -146,28 +164,50 @@ export function MorphSidebar() {
               aria-current={isCurrent ? 'step' : undefined}
               onClick={() => handleSelectStep(idx, widgetId)}
               onKeyDown={(e) => handleStepKeyDown(e, idx)}
-              className={`group flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${
+              className="wm-accent-transition group flex items-start gap-2.5 rounded-[8px] border p-2.5 text-left"
+              style={
                 isCurrent
-                  ? 'border-[#6366F1]/50 bg-[#6366F1]/12 text-zinc-100'
+                  ? {
+                      borderColor:
+                        'color-mix(in srgb, var(--accent) 55%, transparent)',
+                      backgroundColor:
+                        'color-mix(in srgb, var(--accent) 13%, transparent)',
+                      color: 'var(--text)',
+                    }
                   : isCompleted
-                    ? 'border-white/[0.06] bg-white/[0.02] text-zinc-300 hover:border-white/[0.12]'
-                    : 'border-transparent bg-transparent text-zinc-400 hover:bg-white/[0.03] hover:text-zinc-200'
-              }`}
+                    ? {
+                        borderColor: 'var(--border)',
+                        backgroundColor: 'var(--surface)',
+                        color: 'var(--text)',
+                      }
+                    : {
+                        borderColor: 'transparent',
+                        backgroundColor: 'transparent',
+                        color: 'var(--muted)',
+                      }
+              }
             >
               <span
-                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-semibold tabular-nums ${
+                className="wm-accent-transition mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] font-mono text-[10px] font-semibold tabular-nums"
+                style={
                   isCurrent
-                    ? 'bg-[#6366F1] text-white'
+                    ? { backgroundColor: 'var(--accent)', color: '#ffffff' }
                     : isCompleted
-                      ? 'bg-[#10B981]/20 text-[#6EE7B7]'
-                      : 'bg-white/[0.06] text-zinc-400'
-                }`}
+                      ? {
+                          backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                          color: 'var(--success)',
+                        }
+                      : {
+                          backgroundColor: 'var(--surface)',
+                          color: 'var(--muted)',
+                        }
+                }
               >
                 {isCompleted ? <CheckCircle2 className="h-3 w-3" /> : `0${idx + 1}`}
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-xs font-medium">{stepLabel}</span>
-                <span className="block truncate text-[10px] text-zinc-500">
+                <span className="block truncate text-[10px] text-[var(--muted)]">
                   {widgetTitle}
                 </span>
               </span>
@@ -176,20 +216,23 @@ export function MorphSidebar() {
         })}
       </nav>
 
-      <p className="mt-3 text-[10px] text-zinc-500">
+      <p className="mt-3 text-[10px] text-[var(--muted)]">
         Tip: use ↑ / ↓ arrow keys to step through workflow.
       </p>
 
-      <div className="mt-3 space-y-1 border-t border-white/[0.06] pt-3 text-[11px] text-zinc-500">
+      <div
+        className="mt-3 space-y-1 border-t pt-3 text-[11px] text-[var(--muted)]"
+        style={{ borderColor: 'var(--border)' }}
+      >
         <div className="flex justify-between">
           <span>Secondary rail</span>
-          <span className="font-mono text-zinc-300 tabular-nums">
+          <span className="font-mono text-[var(--text)] tabular-nums">
             {currentSpec.secondary.length}
           </span>
         </div>
         <div className="flex justify-between">
           <span>Hidden widgets</span>
-          <span className="font-mono text-zinc-300 tabular-nums">
+          <span className="font-mono text-[var(--text)] tabular-nums">
             {currentSpec.hidden.length}
           </span>
         </div>
