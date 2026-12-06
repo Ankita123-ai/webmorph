@@ -1,4 +1,6 @@
-import { Maximize2, Minimize2, Square } from 'lucide-react';
+import { EyeOff, Maximize2, Minimize2, MinusCircle, Pin, Square } from 'lucide-react';
+import { useFeedbackStore } from '../../store/feedbackStore';
+import { useMorphStore } from '../../store/morphStore';
 import type { WidgetRegistryEntry, WidgetSize } from '../../types/widget';
 
 interface WidgetShellProps {
@@ -26,6 +28,35 @@ export function WidgetShell({
 }: WidgetShellProps) {
   const WidgetComponent = entry.component;
 
+  const currentIntent = useMorphStore((s) => s.currentSpec.intent);
+  const currentLabel = useMorphStore((s) => s.currentSpec.label);
+  const recomputeWithFeedback = useMorphStore((s) => s.recomputeWithFeedback);
+
+  const isPinned = useFeedbackStore(
+    (s) => Boolean(s.pinned[currentIntent]?.[entry.id]),
+  );
+  const pinWidget = useFeedbackStore((s) => s.pinWidget);
+  const hideWidget = useFeedbackStore((s) => s.hideWidget);
+  const markNotUseful = useFeedbackStore((s) => s.markNotUseful);
+
+  const handlePin = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    pinWidget(currentIntent, currentLabel, entry.id);
+    recomputeWithFeedback();
+  };
+
+  const handleHide = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    hideWidget(currentIntent, currentLabel, entry.id);
+    recomputeWithFeedback();
+  };
+
+  const handleNotUseful = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    markNotUseful(currentIntent, currentLabel, entry.id);
+    recomputeWithFeedback();
+  };
+
   return (
     <article
       data-widget-id={entry.id}
@@ -33,7 +64,9 @@ export function WidgetShell({
       className={`group flex h-full flex-col justify-between rounded-xl border bg-[#111114] p-4 transition-colors ${
         highlighted
           ? 'border-[#6366F1]/60 ring-1 ring-[#6366F1]/30'
-          : 'border-white/[0.08] hover:border-white/[0.15]'
+          : isPinned
+            ? 'border-[#6366F1]/40'
+            : 'border-white/[0.08] hover:border-white/[0.15]'
       } ${className}`}
     >
       <header className="mb-3 flex items-start justify-between gap-2">
@@ -56,33 +89,80 @@ export function WidgetShell({
           </p>
         </div>
 
-        {onSizeChange && (
+        <div className="flex shrink-0 items-center gap-1">
+          {/* Feedback Controls: Pin, Hide, Not useful */}
           <div
-            className="flex shrink-0 items-center rounded-md border border-white/[0.08] bg-[#09090B]/70 p-0.5"
+            className="flex items-center rounded-md border border-white/[0.08] bg-[#09090B]/70 p-0.5"
             role="group"
-            aria-label={`${entry.title} size`}
+            aria-label={`${entry.title} feedback`}
           >
-            {entry.supportedSizes.map((s) => {
-              const active = s === size;
-              const { icon: Icon, label } = SIZE_ICON_MAP[s];
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  title={`${label} view`}
-                  onClick={() => onSizeChange(entry.id, s)}
-                  className={`flex h-5 w-5 items-center justify-center rounded transition-colors ${
-                    active
-                      ? 'bg-[#6366F1]/20 text-[#A5B4FC]'
-                      : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
-                >
-                  <Icon className="h-3 w-3" />
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              onClick={handlePin}
+              title={isPinned ? 'Unpin widget' : 'Pin to primary flow (+0.65)'}
+              aria-pressed={isPinned}
+              className={`inline-flex h-5 items-center gap-0.5 rounded px-1 text-[10px] font-medium transition-colors ${
+                isPinned
+                  ? 'bg-[#6366F1]/25 text-[#A5B4FC]'
+                  : 'text-zinc-500 hover:text-zinc-200'
+              }`}
+            >
+              <Pin className="h-3 w-3" />
+              <span className="hidden sm:inline">{isPinned ? 'Pinned' : 'Pin'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleHide}
+              title="Hide for this intent (-0.45)"
+              className="inline-flex h-5 items-center gap-0.5 rounded px-1 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
+            >
+              <EyeOff className="h-3 w-3" />
+              <span className="hidden sm:inline">Hide</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNotUseful}
+              title="Not useful (-0.20)"
+              className="inline-flex h-5 items-center gap-0.5 rounded px-1 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-amber-500/10 hover:text-amber-300"
+            >
+              <MinusCircle className="h-3 w-3" />
+              <span className="hidden md:inline">Not useful</span>
+            </button>
           </div>
-        )}
+
+          {onSizeChange && (
+            <div
+              className="flex items-center rounded-md border border-white/[0.08] bg-[#09090B]/70 p-0.5"
+              role="group"
+              aria-label={`${entry.title} size`}
+            >
+              {entry.supportedSizes.map((s) => {
+                const active = s === size;
+                const { icon: Icon, label } = SIZE_ICON_MAP[s];
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    title={`${label} view`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSizeChange(entry.id, s);
+                    }}
+                    className={`flex h-5 w-5 items-center justify-center rounded transition-colors ${
+                      active
+                        ? 'bg-[#6366F1]/20 text-[#A5B4FC]'
+                        : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    <Icon className="h-3 w-3" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </header>
 
       <div className="flex-1">

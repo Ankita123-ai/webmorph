@@ -15,6 +15,17 @@ export interface ContextSignals {
   role: UserRole;
 }
 
+export interface WidgetScoreBreakdown {
+  widgetId: string;
+  baseWeight: number;
+  intentMatch: number;
+  urgencyBoost: number;
+  userFeedback: number;
+  finalScore: number;
+  pinned: boolean;
+  tier: 'flow' | 'secondary' | 'hidden';
+}
+
 export interface LayoutSpec {
   intent: string;
   label: string;
@@ -27,6 +38,7 @@ export interface LayoutSpec {
   navigation: string[];
   controls: string[];
   reasons: string[];
+  scoreBreakdowns: WidgetScoreBreakdown[];
 }
 
 const URGENCY_VALUES: readonly UrgencyLevel[] = ['low', 'medium', 'high'];
@@ -84,6 +96,20 @@ export function isContextSignals(value: unknown): value is ContextSignals {
   );
 }
 
+export function isWidgetScoreBreakdown(value: unknown): value is WidgetScoreBreakdown {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.widgetId === 'string' &&
+    typeof value.baseWeight === 'number' &&
+    typeof value.intentMatch === 'number' &&
+    typeof value.urgencyBoost === 'number' &&
+    typeof value.userFeedback === 'number' &&
+    typeof value.finalScore === 'number' &&
+    typeof value.pinned === 'boolean' &&
+    (value.tier === 'flow' || value.tier === 'secondary' || value.tier === 'hidden')
+  );
+}
+
 export function isLayoutSpec(value: unknown): value is LayoutSpec {
   if (!isRecord(value)) return false;
   return (
@@ -100,6 +126,8 @@ export function isLayoutSpec(value: unknown): value is LayoutSpec {
     isStringArray(value.hidden) &&
     isStringArray(value.navigation) &&
     isStringArray(value.controls) &&
-    isStringArray(value.reasons)
+    isStringArray(value.reasons) &&
+    Array.isArray(value.scoreBreakdowns) &&
+    value.scoreBreakdowns.every(isWidgetScoreBreakdown)
   );
 }

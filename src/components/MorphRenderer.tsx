@@ -142,6 +142,40 @@ export function MorphRenderer() {
                   })}
                 </AnimatePresence>
               </div>
+
+              {secondaryEntries.length > 0 && (
+                <div className="mt-6 space-y-3 border-t border-white/[0.08] pt-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-zinc-400">
+                      Deprioritized ({secondaryEntries.length})
+                    </span>
+                    <span className="text-[11px] text-zinc-500">
+                      Hide once more to remove from view
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-12 gap-4">
+                    <AnimatePresence mode="popLayout">
+                      {secondaryEntries.map((entry) => (
+                        <motion.div
+                          key={entry.id}
+                          layout
+                          layoutId={`wm-widget-${entry.id}`}
+                          initial={{ opacity: 0, scale: 0.96 }}
+                          animate={{ opacity: 0.85, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.92 }}
+                          transition={transition}
+                          className={WIDGET_SPAN_CLASSES.compact}
+                        >
+                          <WidgetShell
+                            entry={entry}
+                            size={resolveSupportedSize(entry.supportedSizes, 'compact')}
+                          />
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              )}
             </div>
           ) : isMobile ? (
             /* Mobile Signal: One step at a time with Next / Back controls */

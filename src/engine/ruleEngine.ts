@@ -1,6 +1,7 @@
-import { WIDGET_REGISTRY } from '../registry/widgetRegistry';
+import { WIDGET_REGISTRY, getWidgetById } from '../registry/widgetRegistry';
+import type { FeedbackSnapshot } from '../store/feedbackStore';
 import { INTENT_DEFINITIONS, partitionWidgets, type IntentDefinition } from './intents';
-import type { ContextSignals, LayoutSpec } from './types';
+import type { ContextSignals, LayoutSpec, WidgetScoreBreakdown } from './types';
 
 const FALLBACK_CONFIDENCE_THRESHOLD = 0.3;
 const ALERT_WIDGET_IDS = ['sla-incidents', 'fraud-alerts', 'error-rate-chart', 'failed-transactions'];
@@ -26,8 +27,6 @@ function scoreIntents(normalizedText: string): ScoredIntent[] {
 
   return INTENT_DEFINITIONS.map((definition) => {
     const matchedKeywords: string[] = [];
-
-    // Sort longest phrases first so multi-word matches are evaluated cleanly.
     const sortedKeywords = [...definition.keywords].sort((a, b) => b.length - a.length);
 
     for (const kw of sortedKeywords) {
@@ -45,7 +44,6 @@ function scoreIntents(normalizedText: string): ScoredIntent[] {
       return { definition, score: 0, matchedKeywords: [] };
     }
 
-    // Score: first match establishes baseline (> 0.30), extra distinct matches boost confidence.
     let rawScore = 0;
     matchedKeywords.forEach((kw, index) => {
       const isPhrase = kw.includes(' ');
@@ -64,7 +62,10 @@ function scoreIntents(normalizedText: string): ScoredIntent[] {
   }).sort((a, b) => b.score - a.score);
 }
 
-function buildFullDashboardSpec(confidence: number, baseReasons: string[]): LayoutSpec {
+function buildFullDashboardSpec(
+  confidence: number,
+  baseReasons: string[],
+): Omit<LayoutSpec, 'scoreBreakdowns'> {
   const sortedIds = [...WIDGET_REGISTRY]
     .sort((a, b) => b.baseWeight - a.baseWeight)
     .map((entry) => entry.id);
@@ -84,8 +85,11 @@ function buildFullDashboardSpec(confidence: number, baseReasons: string[]): Layo
   };
 }
 
-function applyContextSignals(spec: LayoutSpec, signals: ContextSignals): LayoutSpec {
-  const next: LayoutSpec = {
+function applyContextSignals(
+  spec: Omit<LayoutSpec, 'scoreBreakdowns'>,
+  signals: ContextSignals,
+): Omit<LayoutSpec, 'scoreBreakdowns'> {
+  const next: Omit<LayoutSpec, 'scoreBreakdowns'> = {
     ...spec,
     flow: [...spec.flow],
     secondary: [...spec.secondary],
@@ -95,7 +99,6 @@ function applyContextSignals(spec: LayoutSpec, signals: ContextSignals): LayoutS
     reasons: [...spec.reasons],
   };
 
-  // 1. Urgency signal: escalate urgency and boost alert/incident widgets.
   if (signals.urgency === 'high') {
     next.urgency = 'high';
     if (next.intent === 'full_dashboard') {
@@ -103,7 +106,6 @@ function applyContextSignals(spec: LayoutSpec, signals: ContextSignals): LayoutS
       const rest = next.flow.filter((id) => !ALERT_WIDGET_IDS.includes(id));
       next.flow = [...boosted, ...rest];
     } else if (next.intent === 'investigate_failures') {
-      // Preserve the 4-step investigate_failures flow order while promoting alert widgets in secondary.
       const boostTargets = ['sla-incidents', 'fraud-alerts'].filter(
         (id) => !next.flow.includes(id),
       );
@@ -127,7 +129,6 @@ function applyContextSignals(spec: LayoutSpec, signals: ContextSignals): LayoutS
     next.urgency = 'low';
   }
 
-  // 2. Device signal: mobile forces compact density & one-step-at-a-time navigation.
   if (signals.device === 'mobile') {
     next.density = 'compact';
     if (next.flow.length > 1 && next.intent !== 'full_dashboard') {
@@ -141,7 +142,6 @@ function applyContextSignals(spec: LayoutSpec, signals: ContextSignals): LayoutS
     next.reasons.push('Tablet device: adjusted density from expanded to focused');
   }
 
-  // 3. Accessibility signal: low-vision expands density & reduces widget count; reduced-motion disables transitions.
   if (signals.accessibility === 'low-vision') {
     next.density = 'expanded';
     const maxFlow = signals.device === 'mobile' ? 1 : 2;
@@ -169,7 +169,183 @@ function applyContextSignals(spec: LayoutSpec, signals: ContextSignals): LayoutS
   return next;
 }
 
-export function detectIntent(text: string, signals: ContextSignals): LayoutSpec {
+function applyFeedbackAndRanking(
+  spec: Omit<LayoutSpec, 'scoreBreakdowns'>,
+  signals: ContextSignals,
+  baseFlowIds: Set<string>,
+  baseSecondaryIds: Set<string>,
+  feedback?: FeedbackSnapshot,
+): LayoutSpec {
+  const intent = spec.intent;
+  const intentAdjustments = feedback?.adjustments[intent] ?? {};
+  const intentPinned = feedback?.pinned[intent] ?? {};
+  const intentCounts = feedback?.counts[intent] ?? {};
+
+  const scoreById: Record<string, Omit<WidgetScoreBreakdown, 'tier'>> = {};
+
+  for (const entry of WIDGET_REGISTRY) {
+    const baseWeight = Number(entry.baseWeight.toFixed(2));
+    const intentMatch =
+      intent === 'full_dashboard'
+        ? 0
+        : baseFlowIds.has(entry.id)
+          ? 0.5
+          : baseSecondaryIds.has(entry.id)
+            ? 0.25
+            : 0;
+    const urgencyBoost =
+      (signals.urgency === 'high' || spec.urgency === 'high') &&
+      ALERT_WIDGET_IDS.includes(entry.id)
+        ? 0.35
+        : 0;
+    const userFeedback = Number((intentAdjustments[entry.id] ?? 0).toFixed(2));
+    const finalScore = Number(
+      (baseWeight + intentMatch + urgencyBoost + userFeedback).toFixed(2),
+    );
+
+    scoreById[entry.id] = {
+      widgetId: entry.id,
+      baseWeight,
+      intentMatch,
+      urgencyBoost,
+      userFeedback,
+      finalScore,
+      pinned: Boolean(intentPinned[entry.id]),
+    };
+  }
+
+  // Pair existing flow widgets with their navigation labels before re-ranking.
+  const navMap = new Map<string, string>();
+  spec.flow.forEach((id, idx) => {
+    navMap.set(id, spec.navigation[idx] ?? getWidgetById(id)?.title ?? id);
+  });
+
+  let nextFlow = [...spec.flow];
+  let nextSecondary = [...spec.secondary];
+  let nextHidden = [...spec.hidden];
+
+  let pinnedPromotedCount = 0;
+  let deprioritizedCount = 0;
+
+  // Apply pin overrides (pinned widgets always appear in flow) and hide penalties.
+  for (const entry of WIDGET_REGISTRY) {
+    const id = entry.id;
+    const isPinned = Boolean(intentPinned[id]);
+    const hideCount = intentCounts[id]?.hide ?? 0;
+    const delta = intentAdjustments[id] ?? 0;
+
+    if (isPinned) {
+      if (!nextFlow.includes(id)) {
+        nextFlow.push(id);
+        navMap.set(id, `Pinned · ${entry.title}`);
+        pinnedPromotedCount += 1;
+      }
+      nextSecondary = nextSecondary.filter((x) => x !== id);
+      nextHidden = nextHidden.filter((x) => x !== id);
+      continue;
+    }
+
+    // Repeatedly hidden widgets drop to secondary or hidden for that intent.
+    if (hideCount >= 2 || delta <= -0.8) {
+      if (nextFlow.includes(id) || nextSecondary.includes(id)) {
+        deprioritizedCount += 1;
+      }
+      nextFlow = nextFlow.filter((x) => x !== id);
+      nextSecondary = nextSecondary.filter((x) => x !== id);
+      if (!nextHidden.includes(id)) {
+        nextHidden.push(id);
+      }
+    } else if (hideCount === 1 || delta <= -0.4) {
+      if (nextFlow.includes(id)) {
+        deprioritizedCount += 1;
+        nextFlow = nextFlow.filter((x) => x !== id);
+        if (!nextSecondary.includes(id) && !nextHidden.includes(id)) {
+          nextSecondary.unshift(id);
+        }
+      }
+    }
+  }
+
+  // Sort flow: in full_dashboard rank strictly by (pinned desc, finalScore desc);
+  // in focused intents preserve workflow order for base steps and sort extra pinned/boosted items.
+  if (intent === 'full_dashboard') {
+    nextFlow.sort((a, b) => {
+      const pinDiff = Number(scoreById[b].pinned) - Number(scoreById[a].pinned);
+      if (pinDiff !== 0) return pinDiff;
+      return scoreById[b].finalScore - scoreById[a].finalScore;
+    });
+  } else {
+    const baseOrder = new Map<string, number>();
+    spec.flow.forEach((id, idx) => baseOrder.set(id, idx));
+
+    nextFlow.sort((a, b) => {
+      const aPinned = scoreById[a].pinned;
+      const bPinned = scoreById[b].pinned;
+      const aIsBase = baseOrder.has(a);
+      const bIsBase = baseOrder.has(b);
+
+      if (aIsBase && bIsBase) {
+        return (baseOrder.get(a) ?? 0) - (baseOrder.get(b) ?? 0);
+      }
+      if (aIsBase !== bIsBase) {
+        // Pinned additions appear right after core steps (or before if base flow empty)
+        return aIsBase ? -1 : 1;
+      }
+      if (aPinned !== bPinned) return Number(bPinned) - Number(aPinned);
+      return scoreById[b].finalScore - scoreById[a].finalScore;
+    });
+  }
+
+  nextSecondary.sort((a, b) => scoreById[b].finalScore - scoreById[a].finalScore);
+  nextHidden.sort((a, b) => scoreById[b].finalScore - scoreById[a].finalScore);
+
+  const nextNavigation =
+    intent === 'full_dashboard'
+      ? ['All Widgets']
+      : nextFlow.map((id, idx) => navMap.get(id) ?? `Step ${idx + 1}`);
+
+  const nextReasons = [...spec.reasons];
+  if (pinnedPromotedCount > 0 || deprioritizedCount > 0) {
+    const parts: string[] = [];
+    if (pinnedPromotedCount > 0) parts.push(`${pinnedPromotedCount} pinned to flow`);
+    if (deprioritizedCount > 0) parts.push(`${deprioritizedCount} deprioritized`);
+    nextReasons.push(`User feedback: ${parts.join(', ')}`);
+  }
+
+  const flowSet = new Set(nextFlow);
+  const secSet = new Set(nextSecondary);
+
+  const scoreBreakdowns: WidgetScoreBreakdown[] = WIDGET_REGISTRY.map((entry) => {
+    const base = scoreById[entry.id];
+    const tier: WidgetScoreBreakdown['tier'] = flowSet.has(entry.id)
+      ? 'flow'
+      : secSet.has(entry.id)
+        ? 'secondary'
+        : 'hidden';
+    return { ...base, tier };
+  }).sort((a, b) => {
+    const tierRank = { flow: 0, secondary: 1, hidden: 2 };
+    const tierDiff = tierRank[a.tier] - tierRank[b.tier];
+    if (tierDiff !== 0) return tierDiff;
+    return b.finalScore - a.finalScore;
+  });
+
+  return {
+    ...spec,
+    flow: nextFlow,
+    secondary: nextSecondary,
+    hidden: nextHidden,
+    navigation: nextNavigation,
+    reasons: nextReasons,
+    scoreBreakdowns,
+  };
+}
+
+export function detectIntent(
+  text: string,
+  signals: ContextSignals,
+  feedback?: FeedbackSnapshot,
+): LayoutSpec {
   const normalized = text.trim().toLowerCase().replace(/\s+/g, ' ');
   const scored = scoreIntents(normalized);
 
@@ -177,7 +353,11 @@ export function detectIntent(text: string, signals: ContextSignals): LayoutSpec 
     const fallbackReason = normalized
       ? 'No domain keywords matched; falling back to Full Dashboard'
       : 'Empty query; defaulting to Full Dashboard';
-    return applyContextSignals(buildFullDashboardSpec(0, [fallbackReason]), signals);
+    const base = applyContextSignals(
+      buildFullDashboardSpec(0, [fallbackReason]),
+      signals,
+    );
+    return applyFeedbackAndRanking(base, signals, new Set(), new Set(), feedback);
   }
 
   const best = scored[0];
@@ -189,12 +369,13 @@ export function detectIntent(text: string, signals: ContextSignals): LayoutSpec 
   }
 
   if (confidence < FALLBACK_CONFIDENCE_THRESHOLD) {
-    return applyContextSignals(
+    const base = applyContextSignals(
       buildFullDashboardSpec(confidence, [
         `Confidence ${confidence.toFixed(2)} below ${FALLBACK_CONFIDENCE_THRESHOLD.toFixed(2)} threshold; falling back to Full Dashboard`,
       ]),
       signals,
     );
+    return applyFeedbackAndRanking(base, signals, new Set(), new Set(), feedback);
   }
 
   const roleVariation = best.definition.roleVariations[signals.role];
@@ -205,7 +386,7 @@ export function detectIntent(text: string, signals: ContextSignals): LayoutSpec 
     `Role adaptation: ${signals.role} workflow`,
   ];
 
-  const baseSpec: LayoutSpec = {
+  const baseSpec: Omit<LayoutSpec, 'scoreBreakdowns'> = {
     intent: best.definition.intent,
     label: best.definition.label,
     confidence,
@@ -219,5 +400,12 @@ export function detectIntent(text: string, signals: ContextSignals): LayoutSpec 
     reasons,
   };
 
-  return applyContextSignals(baseSpec, signals);
+  const adapted = applyContextSignals(baseSpec, signals);
+  return applyFeedbackAndRanking(
+    adapted,
+    signals,
+    new Set(partitioned.flow),
+    new Set(partitioned.secondary),
+    feedback,
+  );
 }

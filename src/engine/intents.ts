@@ -14,7 +14,10 @@ export interface IntentDefinition {
   intent: string;
   label: string;
   keywords: string[];
-  baseSpec: Omit<LayoutSpec, 'intent' | 'label' | 'confidence' | 'reasons' | 'hidden'>;
+  baseSpec: Omit<
+    LayoutSpec,
+    'intent' | 'label' | 'confidence' | 'reasons' | 'hidden' | 'scoreBreakdowns'
+  >;
   roleVariations: Record<UserRole, RoleVariation>;
 }
 

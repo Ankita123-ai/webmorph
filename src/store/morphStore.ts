@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { detectIntent } from '../engine/ruleEngine';
 import type { ContextSignals, LayoutSpec } from '../engine/types';
 import type { WidgetCategory } from '../types/widget';
+import { useFeedbackStore, type FeedbackSnapshot } from './feedbackStore';
 
 export const DEFAULT_CONTEXT_SIGNALS: ContextSignals = {
   device: 'desktop',
@@ -20,6 +21,7 @@ interface MorphState {
   actionFeedback: string | null;
   submitIntent: (text: string) => LayoutSpec;
   setSignals: (partial: Partial<ContextSignals>) => void;
+  recomputeWithFeedback: () => void;
   resetSpec: () => void;
   setActiveStepIndex: (index: number) => void;
   nextStep: () => void;
@@ -28,7 +30,12 @@ interface MorphState {
   triggerControl: (controlLabel: string) => void;
 }
 
-const initialSpec = detectIntent('', DEFAULT_CONTEXT_SIGNALS);
+function readFeedbackSnapshot(): FeedbackSnapshot {
+  const { adjustments, pinned, counts, layoutVotes } = useFeedbackStore.getState();
+  return { adjustments, pinned, counts, layoutVotes };
+}
+
+const initialSpec = detectIntent('', DEFAULT_CONTEXT_SIGNALS, readFeedbackSnapshot());
 
 export const useMorphStore = create<MorphState>((set, get) => ({
   currentSpec: initialSpec,
@@ -41,7 +48,7 @@ export const useMorphStore = create<MorphState>((set, get) => ({
 
   submitIntent: (text: string) => {
     const { currentSpec, signals, history } = get();
-    const nextSpec = detectIntent(text, signals);
+    const nextSpec = detectIntent(text, signals, readFeedbackSnapshot());
     set({
       currentSpec: nextSpec,
       lastInput: text,
@@ -56,7 +63,7 @@ export const useMorphStore = create<MorphState>((set, get) => ({
   setSignals: (partial: Partial<ContextSignals>) => {
     const { signals, lastInput, currentSpec, history, activeStepIndex } = get();
     const nextSignals: ContextSignals = { ...signals, ...partial };
-    const nextSpec = detectIntent(lastInput, nextSignals);
+    const nextSpec = detectIntent(lastInput, nextSignals, readFeedbackSnapshot());
     const boundedStep = Math.min(activeStepIndex, Math.max(0, nextSpec.flow.length - 1));
     set({
       signals: nextSignals,
@@ -66,9 +73,19 @@ export const useMorphStore = create<MorphState>((set, get) => ({
     });
   },
 
+  recomputeWithFeedback: () => {
+    const { signals, lastInput, activeStepIndex } = get();
+    const nextSpec = detectIntent(lastInput, signals, readFeedbackSnapshot());
+    const boundedStep = Math.min(activeStepIndex, Math.max(0, nextSpec.flow.length - 1));
+    set({
+      currentSpec: nextSpec,
+      activeStepIndex: boundedStep,
+    });
+  },
+
   resetSpec: () => {
     const { signals, currentSpec, history } = get();
-    const fallback = detectIntent('', signals);
+    const fallback = detectIntent('', signals, readFeedbackSnapshot());
     set({
       currentSpec: fallback,
       lastInput: '',
