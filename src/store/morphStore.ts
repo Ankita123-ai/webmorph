@@ -9,6 +9,7 @@ import {
   isUserRole,
   type AccessibilityMode,
   type ContextSignals,
+  type LayoutDensity,
   type LayoutSpec,
   type UserRole,
 } from '../engine/types';
@@ -28,6 +29,7 @@ export interface ToastMessage {
   id: string;
   text: string;
   tone: 'accent' | 'success' | 'warning' | 'neutral';
+  onUndo?: () => void;
 }
 
 export interface AnalyzingState {
@@ -160,9 +162,10 @@ interface MorphState {
   toggleCompareMode: () => void;
   toggleA11yMode: () => void;
   toggleTheme: () => void;
+  setDensity: (density: LayoutDensity) => void;
   syncSystemTheme: (theme: 'dark' | 'light') => void;
   clearLowConfidence: () => void;
-  addToast: (text: string, tone?: ToastMessage['tone']) => void;
+  addToast: (text: string, tone?: ToastMessage['tone'], onUndo?: () => void) => void;
   dismissToast: (id: string) => void;
   hydrateUserWorkspace: (payload: {
     role?: UserRole;
@@ -297,14 +300,21 @@ export const useMorphStore = create<MorphState>((set, get) => ({
     set({ accuracyAnsweredForTimelineId: activeId });
   },
 
-  addToast: (text: string, tone: ToastMessage['tone'] = 'neutral') => {
+  addToast: (
+    text: string,
+    tone: ToastMessage['tone'] = 'neutral',
+    onUndo?: () => void,
+  ) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     set((state) => ({
-      toasts: [...state.toasts, { id, text, tone }].slice(-4),
+      toasts: [...state.toasts, { id, text, tone, onUndo }].slice(-4),
     }));
-    setTimeout(() => {
-      get().dismissToast(id);
-    }, 2800);
+    setTimeout(
+      () => {
+        get().dismissToast(id);
+      },
+      onUndo ? 5000 : 2800,
+    );
   },
 
   dismissToast: (id: string) => {
@@ -598,6 +608,16 @@ export const useMorphStore = create<MorphState>((set, get) => ({
       theme: state.theme === 'dark' ? 'light' : 'dark',
       themeManualOverride: true,
     }));
+  },
+
+  setDensity: (density: LayoutDensity) => {
+    set((state) => ({
+      currentSpec: {
+        ...state.currentSpec,
+        density,
+      },
+    }));
+    get().addToast(`Density set to ${density}`, 'neutral');
   },
 
   syncSystemTheme: (theme: 'dark' | 'light') => {

@@ -50,7 +50,7 @@ export function RootRouter() {
 
   if (route.name === 'app') {
     if (!session) return null;
-    return <App />;
+    return <App page={route.page} />;
   }
 
   return <NotFoundPage path={route.path} />;

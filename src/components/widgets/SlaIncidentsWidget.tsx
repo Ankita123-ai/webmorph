@@ -1,15 +1,19 @@
-import { SLA_INCIDENTS } from '../../data/mockPaymentsData';
+import { useOpsActionStore } from '../../store/opsActionStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
 
 export function SlaIncidentsWidget({ size }: WidgetProps) {
+  const incidents = useOpsActionStore((s) => s.incidents);
+  const openCount = incidents.filter((i) => i.severity !== 'resolved').length;
+  const sev2Count = incidents.filter((i) => i.severity === 'sev2').length;
+
   const rows =
     size === 'compact'
-      ? SLA_INCIDENTS.slice(0, 2)
+      ? incidents.slice(0, 2)
       : size === 'standard'
-        ? SLA_INCIDENTS.slice(0, 3)
-        : SLA_INCIDENTS;
+        ? incidents.slice(0, 3)
+        : incidents;
 
   const sevTone = (sev: 'sev2' | 'sev3' | 'resolved') => {
     if (sev === 'sev2') return 'rose';
@@ -20,8 +24,13 @@ export function SlaIncidentsWidget({ size }: WidgetProps) {
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
-        <MetricHeader value="99.94%" secondary="3 open incidents" />
-        <Badge tone="rose">1 SEV-2</Badge>
+        <MetricHeader
+          value={openCount === 0 ? '100.0%' : '99.94%'}
+          secondary={`${openCount} open incident${openCount === 1 ? '' : 's'}`}
+        />
+        <Badge tone={sev2Count > 0 ? 'rose' : 'emerald'}>
+          {sev2Count > 0 ? `${sev2Count} SEV-2` : 'All Resolved'}
+        </Badge>
       </div>
 
       <div className="space-y-1.5">

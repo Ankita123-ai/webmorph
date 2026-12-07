@@ -1,21 +1,31 @@
-import { REFUNDS_QUEUE } from '../../data/mockPaymentsData';
+import { useOpsActionStore } from '../../store/opsActionStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
 
 export function RefundsQueueWidget({ size }: WidgetProps) {
+  const refunds = useOpsActionStore((s) => s.refunds);
+  const pending = refunds.filter((r) => r.status === 'pending');
+  const pendingTotal = pending.reduce((sum, r) => sum + r.amount, 0);
+  const urgentCount = pending.filter((r) => r.priority === 'urgent').length;
+
   const rows =
     size === 'compact'
-      ? REFUNDS_QUEUE.slice(0, 2)
+      ? refunds.slice(0, 2)
       : size === 'standard'
-        ? REFUNDS_QUEUE.slice(0, 4)
-        : REFUNDS_QUEUE;
+        ? refunds.slice(0, 4)
+        : refunds;
 
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
-        <MetricHeader value="$6,161" secondary="5 queued · 3 auto-eligible" />
-        <Badge tone="amber">2 SLA Urgent</Badge>
+        <MetricHeader
+          value={`$${Math.round(pendingTotal).toLocaleString('en-US')}`}
+          secondary={`${pending.length} pending · ${refunds.length - pending.length} approved`}
+        />
+        <Badge tone={urgentCount > 0 ? 'amber' : 'emerald'}>
+          {urgentCount > 0 ? `${urgentCount} SLA Urgent` : 'Queue Clear'}
+        </Badge>
       </div>
 
       <div className="space-y-1.5">
@@ -42,8 +52,8 @@ export function RefundsQueueWidget({ size }: WidgetProps) {
               <span className="font-mono text-zinc-200 tabular-nums">
                 {item.currency} {item.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </span>
-              <Badge tone={item.priority === 'urgent' ? 'rose' : 'neutral'}>
-                {item.slaRemaining}
+              <Badge tone={item.status === 'approved' ? 'emerald' : item.priority === 'urgent' ? 'rose' : 'neutral'}>
+                {item.status === 'approved' ? 'Approved ✓' : item.slaRemaining}
               </Badge>
               {size === 'expanded' && item.autoEligible && (
                 <Badge tone="emerald">Auto</Badge>

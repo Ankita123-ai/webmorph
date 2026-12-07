@@ -1,19 +1,26 @@
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { FAILED_TRANSACTIONS } from '../../data/mockPaymentsData';
 import { useInteractionStore } from '../../store/interactionStore';
+import { useOpsActionStore } from '../../store/opsActionStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
 
 export function FailedTransactionsWidget({ size }: WidgetProps) {
   const [onlyRetryable, setOnlyRetryable] = useState(false);
+  const transactions = useOpsActionStore((s) => s.transactions);
   const recordWidgetClick = useInteractionStore((s) => s.recordWidgetClick);
   const recordFilterUse = useInteractionStore((s) => s.recordFilterUse);
 
+  const activeFailures = transactions.filter((tx) => tx.status === 'failed');
+  const retriedCount = transactions.length - activeFailures.length;
+  const activeImpact = activeFailures.reduce((sum, tx) => sum + tx.amount, 0);
+  const totalDisplayedCount = Math.max(0, 1842 - retriedCount);
+  const remainingRetryable = activeFailures.filter((tx) => tx.retryable).length;
+
   const rows = onlyRetryable
-    ? FAILED_TRANSACTIONS.filter((tx) => tx.retryable)
-    : FAILED_TRANSACTIONS;
+    ? transactions.filter((tx) => tx.retryable)
+    : transactions;
 
   const visibleRows =
     size === 'compact' ? rows.slice(0, 2) : size === 'standard' ? rows.slice(0, 4) : rows;
@@ -21,7 +28,12 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
   if (size === 'compact') {
     return (
       <div className="flex flex-col gap-2">
-        <MetricHeader value="1,842" delta="-6.4% 1h" deltaPositive secondary="$16.6K impacted" />
+        <MetricHeader
+          value={totalDisplayedCount.toLocaleString('en-US')}
+          delta={retriedCount > 0 ? `-${retriedCount} retried` : '-6.4% 1h'}
+          deltaPositive
+          secondary={`$${(activeImpact / 1000).toFixed(1)}K impacted`}
+        />
         <div className="space-y-1.5">
           {visibleRows.map((tx) => (
             <div
@@ -29,8 +41,12 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
               className="flex items-center justify-between rounded-md bg-white/[0.02] px-2 py-1 text-xs"
             >
               <span className="truncate font-medium text-zinc-200">{tx.merchant}</span>
-              <span className="font-mono text-[11px] text-rose-300 tabular-nums">
-                {tx.code}
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  tx.status === 'retried' ? 'text-[#1FA67A]' : 'text-rose-300'
+                }`}
+              >
+                {tx.status === 'retried' ? 'retried ✓' : tx.code}
               </span>
             </div>
           ))}
@@ -42,7 +58,10 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <MetricHeader value="$16,667" secondary="6 recent failures · 4 retryable" />
+        <MetricHeader
+          value={`$${Math.round(activeImpact).toLocaleString('en-US')}`}
+          secondary={`${activeFailures.length} active failures · ${remainingRetryable} retryable`}
+        />
         {size === 'expanded' && (
           <button
             type="button"
@@ -91,8 +110,16 @@ export function FailedTransactionsWidget({ size }: WidgetProps) {
                   </div>
                 </td>
                 <td className="py-1.5 pr-2">
-                  <Badge tone={tx.code === 'gateway_502' ? 'rose' : 'amber'}>
-                    {tx.code}
+                  <Badge
+                    tone={
+                      tx.status === 'retried'
+                        ? 'emerald'
+                        : tx.code === 'gateway_502'
+                          ? 'rose'
+                          : 'amber'
+                    }
+                  >
+                    {tx.status === 'retried' ? 'retried ✓' : tx.code}
                   </Badge>
                 </td>
                 {size === 'expanded' && (

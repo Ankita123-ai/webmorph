@@ -1,6 +1,6 @@
 interface ProgressBarProps {
   percent: number;
-  tone?: 'indigo' | 'emerald' | 'muted';
+  tone?: 'indigo' | 'emerald' | 'amber' | 'rose' | 'muted';
   className?: string;
 }
 
@@ -12,10 +12,14 @@ export function ProgressBar({
   const clamped = Math.max(0, Math.min(100, percent));
   const barColor =
     tone === 'emerald'
-      ? 'bg-[#10B981]'
-      : tone === 'muted'
-        ? 'bg-zinc-500'
-        : 'bg-[#6366F1]';
+      ? 'bg-[#1FA67A]'
+      : tone === 'amber'
+        ? 'bg-[#F2A33A]'
+        : tone === 'rose'
+          ? 'bg-[#F0556A]'
+          : tone === 'muted'
+            ? 'bg-zinc-500'
+            : 'bg-[#5B5BF0]';
 
   return (
     <div

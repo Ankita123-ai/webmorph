@@ -8,6 +8,7 @@ import {
   YAxis,
 } from 'recharts';
 import { ERROR_RATE_SERIES } from '../../data/mockPaymentsData';
+import { useOpsActionStore } from '../../store/opsActionStore';
 import { useSimulationStore } from '../../store/simulationStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
@@ -17,24 +18,31 @@ import { MetricHeader } from '../ui/MetricHeader';
 export function ErrorRateWidget({ size }: WidgetProps) {
   const incidentProgress = useSimulationStore((s) => s.incidentProgress);
   const slaBreached = useSimulationStore((s) => s.slaBreached);
+  const errorChartShiftFactor = useOpsActionStore((s) => s.errorChartShiftFactor);
+  const chartRecovered = useOpsActionStore((s) => s.chartRecovered);
 
-  const liveSeries =
-    incidentProgress > 0
-      ? ERROR_RATE_SERIES.map((pt, idx) => {
-          if (idx < ERROR_RATE_SERIES.length - 3) return pt;
-          const rampFactor =
-            idx === ERROR_RATE_SERIES.length - 3
-              ? 0.4
-              : idx === ERROR_RATE_SERIES.length - 2
-                ? 0.75
-                : 1.0;
-          const added5xx = Number((incidentProgress * 1.76 * rampFactor).toFixed(2));
-          return {
-            ...pt,
-            rate5xx: Number((pt.rate5xx + added5xx).toFixed(2)),
-          };
-        })
-      : ERROR_RATE_SERIES;
+  const liveSeries = ERROR_RATE_SERIES.map((pt, idx) => {
+    let rate5xx = pt.rate5xx;
+    if (incidentProgress > 0 && idx >= ERROR_RATE_SERIES.length - 3) {
+      const rampFactor =
+        idx === ERROR_RATE_SERIES.length - 3
+          ? 0.4
+          : idx === ERROR_RATE_SERIES.length - 2
+            ? 0.75
+            : 1.0;
+      const added5xx = incidentProgress * 1.76 * rampFactor;
+      rate5xx += added5xx;
+    }
+    if (chartRecovered && idx >= ERROR_RATE_SERIES.length - 3) {
+      rate5xx = Math.min(rate5xx, 0.04);
+    } else if (errorChartShiftFactor > 0 && idx >= ERROR_RATE_SERIES.length - 3) {
+      rate5xx = Math.max(0.05, rate5xx * (1 - errorChartShiftFactor));
+    }
+    return {
+      ...pt,
+      rate5xx: Number(rate5xx.toFixed(2)),
+    };
+  });
 
   const latest5xx = liveSeries[liveSeries.length - 1]?.rate5xx ?? 0.08;
   const latest4xx = liveSeries[liveSeries.length - 1]?.rate4xx ?? 0.38;

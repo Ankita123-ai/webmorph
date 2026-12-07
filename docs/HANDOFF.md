@@ -20,10 +20,17 @@
   3. **Part 3 · Route Guard (`src/RootRouter.tsx`):** Guards `#/app` and `#/app/<page>` so unauthenticated visitors redirect to `#/login` and return to their requested route after sign-in; signed-in users visiting `#/login` go straight to `#/app`.
   4. **Part 4 · Per-User Namespaced Memory (`src/store/userMemoryStore.ts`, `WelcomeBackCard.tsx`, `feedbackStore.ts`, `morphStore.ts`, `App.tsx`):** Namespaces feedback weights, pins, hidden widget counts, persona, theme, voice language, accessibility, morph history, last intent, and onboarding-done flag by `userId` (`localStorage` for signed-in profiles, `sessionStorage` for guest). Displays `"Welcome back, <name>. Resume <last intent>?"` with **Resume** and **Start fresh** after sign-in.
   5. **Part 5 · Account Menu (`src/components/AccountMenu.tsx`, `TopCommandBar.tsx`):** Header dropdown with user initials avatar, name, persona badge, voice/locale selector, **Settings**, **Reset my learning**, **Delete local profile**, and **Sign out**.
+- **Step 9C (Complete — Minimal Sliding Workspace & Real Actions):**
+  1. **Part 1 · Calm App Shell (`WorkspaceSidebar.tsx`, `WorkspaceTopBar.tsx`, `WorkspacePageHeader.tsx`, `App.tsx`):** Collapsible dark-ink sidebar (`#11131C`) with Overview, Workspace, Signals, Insights, History, Settings + bottom user chip (`name`, `persona`, `"Saved on this device"`). Slim 56px top bar with breadcrumb, Command Bar + Mic + `Ctrl+K`, Demo, Theme toggle, and Account Menu. Every page begins with mono kicker, title, and subtitle.
+  2. **Part 2 · Overview Horizontal Sliders (`OverviewPage.tsx`):** Intent prompt hero card with 5 example chips plus 5 category scroll-snap carousels (`Revenue and Auth`, `Reliability and SLA`, `Risk and Fraud`, `Settlement and FX`, `Merchants and KYC`) featuring arrows, mouse-drag/swipe, dots, `"See all"` grid expansion, 10% accent tint, compact cards, and `IntersectionObserver` lazy offscreen slides.
+  3. **Part 3 · Sliding Step Carousel (`WorkspacePage.tsx`):** Sticky 1-to-4 step progress bar, horizontal direction-aware Framer Motion step carousel with Back/Next buttons, Left/Right arrow keys, touch swipe, `"Step X of Y"` indicator, 3-button contextual controls bar, `"X hidden. Why?"` inline explanation, collapsible `"Context"` rail (closed by default), and workspace-wide intent accent transitions.
+  4. **Part 4 · Dedicated Inspector Pages (`SignalsPage.tsx`, `InsightsPage.tsx`, `HistoryPage.tsx`, `SettingsPage.tsx`):** Moved all 7 signals (with live values, impact meters, overrides, device frame, and incident simulator), Clicks Saved + Morph Diff + Why + Why Not + 24-case Evaluation + Before/After Compare, Morph Timeline (Undo/Redo) + Adaptation Log, and Persona/Theme/Language/Accessibility/Reduced Motion/Density/Reset Learning/Developer JSON into dedicated routes.
+  5. **Part 5 · Real Actions with Toast & Undo (`src/store/opsActionStore.ts`, `ToastContainer.tsx`, live widgets):** Retry eligible batch, Shift acquirer traffic, Open SEV incident, Mark resolved (recovers error chart), Approve refund, and Export CSV / Report (downloads real `.csv` file) all mutate live mock data with toast notifications and 1-click Undo.
+  6. **Part 6 · Focus Mode (`App.tsx`, `WorkspacePage.tsx`):** Pressing `F` hides sidebar, top bar, banners, and secondary panels to show only the focused workflow step for clean recording.
 
 ---
 
 ## Final Verification Status
 
-- `npm run build` (`tsc -b && vite build`): Verified cleanly after Step 9B edits.
+- `npm run build` (`tsc -b && vite build`): Verified cleanly after Step 9C edits.
 - `npm run lint` (`oxlint`): Verified cleanly with 0 warnings and 0 errors.

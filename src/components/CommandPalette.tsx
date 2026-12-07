@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Command, Search, Sliders, Sparkles, X, Zap } from 'lucide-react';
+import { navigate } from '../router';
 import { useFeedbackStore } from '../store/feedbackStore';
 import { useMorphStore } from '../store/morphStore';
 
@@ -66,7 +67,10 @@ export function CommandPalette({
         label: 'Investigate failed transactions',
         detail: '4-step triage: failures → root cause → events → routing',
         keywords: 'failed transactions 5xx errors debug outage',
-        run: () => submitIntent('Investigate failed transactions'),
+        run: () => {
+          submitIntent('Investigate failed transactions');
+          navigate('/app/workspace');
+        },
       },
       {
         id: 'intent-fraud',
@@ -74,7 +78,10 @@ export function CommandPalette({
         label: 'Fraud right now',
         detail: 'Velocity alerts, 3DS friction, chargebacks, risk declines',
         keywords: 'fraud alerts velocity 3ds chargebacks risk',
-        run: () => submitIntent('Fraud right now'),
+        run: () => {
+          submitIntent('Fraud right now');
+          navigate('/app/workspace');
+        },
       },
       {
         id: 'intent-revenue',
@@ -82,7 +89,10 @@ export function CommandPalette({
         label: 'Review revenue & top merchants',
         detail: '24h GMV trend, auth funnel, merchant share, payment mix',
         keywords: 'revenue volume gmv merchants conversion',
-        run: () => submitIntent('Review revenue and top merchants'),
+        run: () => {
+          submitIntent('Review revenue and top merchants');
+          navigate('/app/workspace');
+        },
       },
       {
         id: 'intent-refunds',
@@ -90,7 +100,10 @@ export function CommandPalette({
         label: 'Process urgent refunds queue',
         detail: 'Refund SLA queue, original failures, dispute guard',
         keywords: 'refunds reversals returns credit sla',
-        run: () => submitIntent('Process urgent refunds queue'),
+        run: () => {
+          submitIntent('Process urgent refunds queue');
+          navigate('/app/workspace');
+        },
       },
       {
         id: 'intent-settlement',
@@ -98,7 +111,10 @@ export function CommandPalette({
         label: 'Check settlement & liquidity float',
         detail: 'ACH / FedNow / SEPA batches, reserves, FX exposure',
         keywords: 'settlement payouts ach fednow sepa liquidity fx',
-        run: () => submitIntent('Check ACH settlement and liquidity float'),
+        run: () => {
+          submitIntent('Check ACH settlement and liquidity float');
+          navigate('/app/workspace');
+        },
       },
       {
         id: 'intent-executive',
@@ -106,7 +122,10 @@ export function CommandPalette({
         label: 'Executive summary',
         detail: 'High-level KPIs, top accounts, SLA incidents',
         keywords: 'executive summary overview briefing kpi',
-        run: () => submitIntent('Executive summary'),
+        run: () => {
+          submitIntent('Executive summary');
+          navigate('/app/workspace');
+        },
       },
       {
         id: 'sig-mobile',

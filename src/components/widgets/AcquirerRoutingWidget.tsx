@@ -1,18 +1,21 @@
-import { ACQUIRER_ROUTES } from '../../data/mockPaymentsData';
+import { useOpsActionStore } from '../../store/opsActionStore';
 import type { WidgetProps } from '../../types/widget';
 import { Badge } from '../ui/Badge';
 import { MetricHeader } from '../ui/MetricHeader';
 import { ProgressBar } from '../ui/ProgressBar';
 
 export function AcquirerRoutingWidget({ size }: WidgetProps) {
-  const rows =
-    size === 'compact' ? ACQUIRER_ROUTES.slice(0, 2) : ACQUIRER_ROUTES;
+  const acquirers = useOpsActionStore((s) => s.acquirers);
+  const worldpayRoute = acquirers.find((r) => r.acquirer === 'Worldpay');
+  const rows = size === 'compact' ? acquirers.slice(0, 2) : acquirers;
 
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
         <MetricHeader value="4 Acquirers" secondary="Auto-failover ON" />
-        <Badge tone="amber">Worldpay 11%</Badge>
+        <Badge tone={worldpayRoute?.status === 'degraded' ? 'amber' : 'emerald'}>
+          Worldpay {worldpayRoute?.trafficPct ?? 11}%
+        </Badge>
       </div>
 
       <div className="space-y-2">

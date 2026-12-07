@@ -45,6 +45,18 @@ export function ToastContainer() {
             >
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" style={{ color: dotColor }} />
               <span className="text-[var(--text)]">{toast.text}</span>
+              {toast.onUndo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.onUndo?.();
+                    dismissToast(toast.id);
+                  }}
+                  className="ml-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] hover:bg-white/[0.08]"
+                >
+                  Undo
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}

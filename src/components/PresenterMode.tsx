@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, SkipForward, Square } from 'lucide-react';
+import { navigate } from '../router';
 import { useMorphStore } from '../store/morphStore';
 
 interface DemoStep {
@@ -128,6 +129,7 @@ export function PresenterMode({ active, onStop }: PresenterModeProps) {
       const runAt = text.length * charDelay + 120;
       const execTimer = setTimeout(() => {
         const spec = submitIntent(text, { instant: true });
+        navigate('/app/workspace');
         setCaption(step.getCaption(spec.hidden.length));
       }, runAt);
       timersRef.current.push(execTimer);
@@ -143,6 +145,7 @@ export function PresenterMode({ active, onStop }: PresenterModeProps) {
     } else if (step.type === 'reset') {
       const resetTimer = setTimeout(() => {
         resetSpec();
+        navigate('/app/overview');
         setSignals({ device: 'desktop', urgency: 'medium' });
         setCaption(step.getCaption(0));
       }, 0);
