@@ -31,6 +31,8 @@ import { getClickComparison } from '../engine/intentMetadata';
 import type { UserRole } from '../engine/types';
 import { useFeedbackStore } from '../store/feedbackStore';
 import { buildShareUrl, useMorphStore } from '../store/morphStore';
+import { useUserMemoryStore } from '../store/userMemoryStore';
+import { AccountMenu } from './AccountMenu';
 import type { RightDrawerTab } from './RightDrawer';
 import { Badge } from './ui/Badge';
 
@@ -224,7 +226,7 @@ export function TopCommandBar({
     }
     try {
       const recognition = new RecognitionCtor();
-      recognition.lang = 'en-US';
+      recognition.lang = useUserMemoryStore.getState().language || 'en-US';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
       recognition.onresult = (event) => {
@@ -842,6 +844,8 @@ export function TopCommandBar({
               </div>
             )}
           </div>
+
+          <AccountMenu onOpenSettings={() => onOpenDrawerTab('signals')} />
         </div>
       </div>
     </header>

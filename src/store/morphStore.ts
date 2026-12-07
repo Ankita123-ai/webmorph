@@ -7,8 +7,10 @@ import {
   isDeviceType,
   isUrgencyLevel,
   isUserRole,
+  type AccessibilityMode,
   type ContextSignals,
   type LayoutSpec,
+  type UserRole,
 } from '../engine/types';
 import type { WidgetCategory } from '../types/widget';
 import { useFeedbackStore, type FeedbackSnapshot } from './feedbackStore';
@@ -162,6 +164,17 @@ interface MorphState {
   clearLowConfidence: () => void;
   addToast: (text: string, tone?: ToastMessage['tone']) => void;
   dismissToast: (id: string) => void;
+  hydrateUserWorkspace: (payload: {
+    role?: UserRole;
+    theme?: 'dark' | 'light';
+    themeManualOverride?: boolean;
+    a11yMode?: boolean;
+    accessibility?: AccessibilityMode;
+    history?: LayoutSpec[];
+    timeline?: TimelineEntry[];
+    timelineIndex?: number;
+    restoreActiveMorph?: boolean;
+  }) => void;
 }
 
 function readFeedbackSnapshot(): FeedbackSnapshot {
@@ -591,5 +604,78 @@ export const useMorphStore = create<MorphState>((set, get) => ({
     if (!get().themeManualOverride) {
       set({ theme });
     }
+  },
+
+  hydrateUserWorkspace: ({
+    role,
+    theme,
+    themeManualOverride,
+    a11yMode,
+    accessibility,
+    history,
+    timeline,
+    timelineIndex,
+    restoreActiveMorph,
+  }) => {
+    const prev = get();
+    const nextSignals: ContextSignals = {
+      ...prev.signals,
+      role: role ?? prev.signals.role,
+      accessibility:
+        accessibility ?? (a11yMode ? 'low-vision' : prev.signals.accessibility),
+    };
+
+    const nextTimeline =
+      timeline && timeline.length > 0
+        ? timeline
+        : [makeTimelineEntry('', detectIntent('', nextSignals, readFeedbackSnapshot()), nextSignals, 0)];
+    const safeIdx =
+      typeof timelineIndex === 'number' &&
+      timelineIndex >= 0 &&
+      timelineIndex < nextTimeline.length
+        ? timelineIndex
+        : nextTimeline.length - 1;
+
+    if (restoreActiveMorph && timeline && timeline.length > 0) {
+      const targetEntry = nextTimeline[safeIdx];
+      const recomputedSpec = detectIntent(
+        targetEntry.query,
+        nextSignals,
+        readFeedbackSnapshot(),
+      );
+      set({
+        signals: nextSignals,
+        theme: theme ?? prev.theme,
+        themeManualOverride: themeManualOverride ?? prev.themeManualOverride,
+        a11yMode: a11yMode ?? prev.a11yMode,
+        history: history ?? [],
+        timeline: nextTimeline,
+        timelineIndex: safeIdx,
+        currentSpec: recomputedSpec,
+        lastInput: targetEntry.query,
+        commandInputDraft: targetEntry.query,
+        activeStepIndex: targetEntry.activeStepIndex ?? 0,
+        actionFeedback: null,
+        lowConfidenceQuery: null,
+      });
+      return;
+    }
+
+    const baseSpec = detectIntent('', nextSignals, readFeedbackSnapshot());
+    set({
+      signals: nextSignals,
+      theme: theme ?? prev.theme,
+      themeManualOverride: themeManualOverride ?? prev.themeManualOverride,
+      a11yMode: a11yMode ?? prev.a11yMode,
+      history: history ?? [],
+      timeline: [makeTimelineEntry('', baseSpec, nextSignals, 0)],
+      timelineIndex: 0,
+      currentSpec: baseSpec,
+      lastInput: '',
+      commandInputDraft: '',
+      activeStepIndex: 0,
+      actionFeedback: null,
+      lowConfidenceQuery: null,
+    });
   },
 }));

@@ -17,27 +17,11 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { SubHeaderBar } from './components/SubHeaderBar';
 import { ToastContainer } from './components/ToastContainer';
 import { TopCommandBar } from './components/TopCommandBar';
+import { WelcomeBackCard } from './components/WelcomeBackCard';
 import { getIntentAccent } from './engine/intentMetadata';
 import { useMorphStore } from './store/morphStore';
 import { useSimulationStore } from './store/simulationStore';
-
-const TOUR_STORAGE_KEY = 'webmorph_tour_seen_v1';
-
-function shouldShowTourOnMount(): boolean {
-  try {
-    return window.localStorage.getItem(TOUR_STORAGE_KEY) !== '1';
-  } catch {
-    return false;
-  }
-}
-
-function markTourSeen(): void {
-  try {
-    window.localStorage.setItem(TOUR_STORAGE_KEY, '1');
-  } catch {
-    // Ignore storage errors
-  }
-}
+import { useUserMemoryStore } from './store/userMemoryStore';
 
 export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -46,7 +30,9 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [demoActive, setDemoActive] = useState(false);
-  const [tourOpen, setTourOpen] = useState<boolean>(() => shouldShowTourOnMount());
+  const [tourOpen, setTourOpen] = useState<boolean>(
+    () => !useUserMemoryStore.getState().onboardingDone,
+  );
 
   const currentIntent = useMorphStore((s) => s.currentSpec.intent);
   const compareMode = useMorphStore((s) => s.compareMode);
@@ -163,7 +149,7 @@ export function App() {
   }, [drawerTab]);
 
   const handleCloseTour = () => {
-    markTourSeen();
+    useUserMemoryStore.getState().markOnboardingDone();
     setTourOpen(false);
   };
 
@@ -201,6 +187,7 @@ export function App() {
       />
 
       <PresenterMode active={demoActive} onStop={() => setDemoActive(false)} />
+      <WelcomeBackCard />
       <IncidentAlertBanner />
       {!focusMode && <SubHeaderBar />}
       <AnalyzingBanner />

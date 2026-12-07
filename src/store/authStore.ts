@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import type { UserRole } from '../engine/types';
+import {
+  clearActiveUserMemory,
+  deleteUserMemory,
+  restoreUserMemory,
+} from './userMemoryStore';
 
 const USERS_STORAGE_KEY = 'webmorph_users_v1';
 const SESSION_STORAGE_KEY = 'webmorph_session_v1';
@@ -203,6 +208,8 @@ interface AuthResult {
 
 interface AuthState {
   session: AuthSession | null;
+  redirectAfterLogin: string | null;
+  setRedirectAfterLogin: (path: string | null) => void;
   signIn: (email: string, password: string, rememberMe: boolean) => Promise<AuthResult>;
   signUp: (payload: {
     name: string;
@@ -218,6 +225,8 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: loadSession(),
+  redirectAfterLogin: null,
+  setRedirectAfterLogin: (path) => set({ redirectAfterLogin: path }),
 
   signIn: async (email, password, rememberMe) => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -264,6 +273,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       signedInAt: new Date().toISOString(),
     };
     persistSession(session);
+    restoreUserMemory(session, { freshSignIn: true });
     set({ session });
     return { ok: true };
   },
@@ -300,12 +310,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       signedInAt: new Date().toISOString(),
     };
     persistSession(session);
+    restoreUserMemory(session, { freshSignIn: true });
     set({ session });
     return { ok: true };
   },
 
   signOut: () => {
     persistSession(null);
+    clearActiveUserMemory();
     set({ session: null });
   },
 
@@ -320,6 +332,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       signedInAt: new Date().toISOString(),
     };
     persistSession(session);
+    restoreUserMemory(session, { freshSignIn: true });
     set({ session });
   },
 
@@ -328,24 +341,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const idToDelete = targetUserId ?? current?.userId;
     if (!idToDelete || idToDelete === 'guest') {
       persistSession(null);
+      clearActiveUserMemory();
       set({ session: null });
       return;
     }
 
     const remaining = loadUsers().filter((u) => u.id !== idToDelete);
     saveUsers(remaining);
-
-    try {
-      window.localStorage.removeItem(`webmorph_user_prefs_v1:${idToDelete}`);
-      window.localStorage.removeItem(`webmorph_feedback_v1:${idToDelete}`);
-      window.localStorage.removeItem(`webmorph_tour_seen_v1:${idToDelete}`);
-    } catch {
-      // Ignore storage errors
-    }
+    deleteUserMemory(idToDelete);
 
     if (current?.userId === idToDelete) {
       persistSession(null);
+      clearActiveUserMemory();
       set({ session: null });
     }
   },
 }));
+
+const initialSession = useAuthStore.getState().session;
+if (initialSession) {
+  restoreUserMemory(initialSession, { freshSignIn: false });
+}

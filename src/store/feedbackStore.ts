@@ -36,7 +36,7 @@ export interface FeedbackSnapshot {
   layoutVotes: Record<string, 'up' | 'down'>;
 }
 
-interface PersistedFeedbackData extends FeedbackSnapshot {
+export interface PersistedFeedbackData extends FeedbackSnapshot {
   adaptationLog: AdaptationLogEntry[];
 }
 
@@ -57,16 +57,19 @@ interface FeedbackState extends PersistedFeedbackData {
     correct: boolean,
     flowIds: string[],
   ) => void;
+  hydrateFeedback: (data: PersistedFeedbackData) => void;
   resetLearning: () => void;
 }
 
-const EMPTY_DATA: PersistedFeedbackData = {
+export const EMPTY_FEEDBACK_DATA: PersistedFeedbackData = {
   adjustments: {},
   pinned: {},
   counts: {},
   layoutVotes: {},
   adaptationLog: [],
 };
+
+const EMPTY_DATA = EMPTY_FEEDBACK_DATA;
 
 function clampWeight(value: number): number {
   return Number(Math.max(-1.5, Math.min(1.5, value)).toFixed(2));
@@ -332,6 +335,11 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
 
     saveToStorage(nextData);
     set(nextData);
+  },
+
+  hydrateFeedback: (data) => {
+    saveToStorage(data);
+    set({ ...data });
   },
 
   resetLearning: () => {
