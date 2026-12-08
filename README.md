@@ -2,8 +2,7 @@
 
 **WebMorph** is a payments-operations workspace whose interface **restructures itself** — hierarchy, arrangement, navigation, interaction sequence, density, theme accent, and controls — based on inferred user intent and live context signals, rather than merely resizing a static grid.
 
-Live demo: https://webmorph-kxeb.vercel.app/#/
-Demo video: https://www.youtube.com/watch?v=HJMfudW5krQ&t=8s
+<img width="1892" height="842" alt="Screenshot 2026-12-08 231633" src="https://github.com/user-attachments/assets/446ee0c4-bac6-42e1-a3cc-6bb84a8d8dd9" />
 ---
 
 ## Overview
