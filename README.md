@@ -1,6 +1,7 @@
 # WebMorph — Intent-Driven Adaptive Payments Operations Dashboard
 
 **WebMorph** is a payments-operations workspace whose interface **restructures itself** — hierarchy, arrangement, navigation, interaction sequence, density, theme accent, and controls — based on inferred user intent and live context signals, rather than merely resizing a static grid.
+
 Live demo: https://webmorph-kxeb.vercel.app/#/
 Demo video: https://www.youtube.com/watch?v=HJMfudW5krQ&t=8s
 ---
